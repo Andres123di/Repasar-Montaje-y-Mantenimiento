@@ -1,0 +1,2808 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Silicon Bench | Taller BIOS, UEFI & Microprocesador (1CFMC)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        :root {
+            --bg-dark: #0b0f19;
+            --neon-cyan: #00f0ff;
+            --neon-purple: #8b5cf6;
+            --neon-emerald: #10b981;
+            --neon-amber: #f59e0b;
+            --neon-rose: #f43f5e;
+        }
+
+        body {
+            background-color: var(--bg-dark);
+            color: #e2e8f0;
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glassmorphism Cards */
+        .glass-panel {
+            background: rgba(17, 24, 39, 0.72);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(0, 240, 255, 0.16);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+        }
+
+        .glass-card-hover {
+            transition: all 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .glass-card-hover:hover {
+            transform: translateY(-3px);
+            border-color: rgba(0, 240, 255, 0.55);
+            box-shadow: 0 12px 30px rgba(0, 240, 255, 0.14);
+        }
+
+        /* Neon Glows */
+        .glow-cyan { box-shadow: 0 0 18px rgba(0, 240, 255, 0.35); }
+        .glow-purple { box-shadow: 0 0 18px rgba(139, 92, 246, 0.35); }
+        .glow-emerald { box-shadow: 0 0 18px rgba(16, 185, 129, 0.35); }
+        .glow-amber { box-shadow: 0 0 18px rgba(245, 158, 11, 0.35); }
+
+        .text-glow-cyan { text-shadow: 0 0 12px rgba(0, 240, 255, 0.6); }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #0b0f19; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 999px; border: 1px solid rgba(0,240,255,0.2); }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+        /* Animations */
+        @keyframes pulseBorder {
+            0%, 100% { border-color: rgba(0, 240, 255, 0.25); }
+            50% { border-color: rgba(0, 240, 255, 0.75); }
+        }
+        .animate-border-pulse { animation: pulseBorder 3s infinite; }
+
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float { animation: floatSlow 4s ease-in-out infinite; }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .animate-shake { animation: shake 0.35s ease-in-out; }
+
+        /* UEFI Retro-Modern Screen */
+        .uefi-screen {
+            background: linear-gradient(180deg, #061326 0%, #091d3a 100%);
+            border: 2px solid #2563eb;
+            box-shadow: inset 0 0 40px rgba(37, 99, 235, 0.25), 0 0 25px rgba(0, 240, 255, 0.15);
+        }
+
+        .uefi-tab-active {
+            background: #2563eb;
+            color: #ffffff;
+            box-shadow: 0 -2px 10px rgba(37, 99, 235, 0.6);
+        }
+
+        /* Drag & Drop / CPU Die styling */
+        .cpu-die-grid {
+            background-image: 
+                linear-gradient(to right, rgba(0, 240, 255, 0.06) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(0, 240, 255, 0.06) 1px, transparent 1px);
+            background-size: 24px 24px;
+        }
+
+        .slot-active {
+            border-color: #00f0ff !important;
+            background: rgba(0, 240, 255, 0.12) !important;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+
+    <!-- Background Particle Canvas -->
+    <canvas id="bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none z-0"></canvas>
+
+    <!-- Toast Notification Banner (No alert() used ever) -->
+    <div id="toast-container" class="fixed top-20 right-4 z-50 flex flex-col gap-2 max-w-sm pointer-events-none"></div>
+
+    <!-- Top Navigation / HUD Bar -->
+    <header class="sticky top-0 z-40 glass-panel border-b border-cyan-500/20 px-4 py-3">
+        <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-3 cursor-pointer" onclick="app.navigate('hub')">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-purple-600 flex items-center justify-center text-slate-950 font-bold text-xl shadow-lg glow-cyan">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-lg sm:text-xl tracking-tight text-white flex items-center gap-2">
+                        SILICON BENCH
+                        <span class="text-[10px] font-mono-tech uppercase px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">1CFMC</span>
+                    </h1>
+                    <p class="text-xs text-slate-400 hidden sm:block">Taller Interactivo: BIOS, UEFI & Microprocesadores</p>
+                </div>
+            </div>
+
+            <!-- Player Stats HUD -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <!-- Level & XP -->
+                <div class="flex items-center gap-2 bg-slate-900/80 border border-slate-700/80 rounded-xl px-3 py-1.5">
+                    <div class="w-7 h-7 rounded-lg bg-purple-500/20 border border-purple-400/40 flex items-center justify-center text-purple-300 font-mono-tech font-bold text-xs" id="hud-level">
+                        Nv.1
+                    </div>
+                    <div class="w-20 sm:w-28">
+                        <div class="flex justify-between text-[10px] font-mono-tech text-slate-400 mb-0.5">
+                            <span id="hud-rank">Aprendiz</span>
+                            <span id="hud-xp-text">0/100</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                            <div id="hud-xp-bar" class="h-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Best Stress Score -->
+                <div class="hidden md:flex items-center gap-2 bg-slate-900/80 border border-amber-500/30 rounded-xl px-3 py-1.5 text-amber-300">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <div class="text-xs font-mono-tech">
+                        <span class="text-slate-400">Récord:</span>
+                        <span id="hud-highscore" class="font-bold">0</span>
+                    </div>
+                </div>
+
+                <!-- Sound Toggle -->
+                <button id="btn-sound" onclick="audio.toggleMute()" title="Activar/Silenciar sonido" class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-cyan-400 text-cyan-300 transition">
+                    <i id="sound-icon" class="fa-solid fa-volume-high"></i>
+                </button>
+
+                <!-- Home Button -->
+                <button onclick="app.navigate('hub')" title="Menú Principal" class="p-2.5 rounded-xl bg-slate-900/80 border border-slate-700 hover:border-purple-400 text-slate-200 transition">
+                    <i class="fa-solid fa-house"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dynamic Workspace -->
+    <main id="app-root" class="relative z-10 flex-1 max-w-7xl w-full mx-auto px-4 py-6 sm:py-8">
+        <!-- Views injected via JS -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="relative z-10 border-t border-slate-800/80 bg-slate-950/60 py-4 px-4 text-center text-xs text-slate-500">
+        <div class="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-2">
+            <span>Muntatge i manteniment d'equips (1CFMC) &bull; UD3.3 BIOS/UEFI & UD3.4 El Microprocesador</span>
+            <div class="flex items-center gap-4">
+                <button onclick="app.confirmResetModal()" class="text-slate-500 hover:text-rose-400 transition underline">Reiniciar progreso</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Custom Modal Container (Replaces native alert/confirm) -->
+    <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-panel rounded-2xl max-w-md w-full p-6 border border-cyan-500/30 shadow-2xl">
+            <h3 id="modal-title" class="text-xl font-bold text-white mb-2">Confirmación</h3>
+            <p id="modal-body" class="text-sm text-slate-300 mb-6 leading-relaxed"></p>
+            <div id="modal-actions" class="flex justify-end gap-3"></div>
+        </div>
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. WEB AUDIO API SYNTHESIZER (Efectos sonoros mecánicos y retro-futuristas)
+ * ============================================================================
+ */
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = localStorage.getItem('sb_muted') === 'true';
+        this.updateIcon();
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        localStorage.setItem('sb_muted', this.muted);
+        this.updateIcon();
+        if (!this.muted) this.playClick();
+    }
+
+    updateIcon() {
+        const icon = document.getElementById('sound-icon');
+        if (icon) {
+            icon.className = this.muted ? 'fa-solid fa-volume-xmark text-rose-400' : 'fa-solid fa-volume-high text-cyan-300';
+        }
+    }
+
+    playTone(freq, type, duration, vol = 0.08, delay = 0) {
+        if (this.muted) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(vol, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+    }
+
+    playClick() {
+        this.playTone(620, 'triangle', 0.055, 0.05);
+    }
+
+    playSuccess() {
+        this.playTone(523.25, 'sine', 0.14, 0.09, 0);      // C5
+        this.playTone(659.25, 'sine', 0.14, 0.09, 0.07);   // E5
+        this.playTone(783.99, 'sine', 0.24, 0.10, 0.14);   // G5
+    }
+
+    playError() {
+        this.playTone(210, 'sawtooth', 0.18, 0.07, 0);
+        this.playTone(165, 'sawtooth', 0.25, 0.07, 0.12);
+    }
+
+    playLevelUp() {
+        const notes = [440, 554.37, 659.25, 880, 1108.73];
+        notes.forEach((n, idx) => {
+            this.playTone(n, 'triangle', 0.22, 0.09, idx * 0.08);
+        });
+    }
+
+    playPostBeep(short = true) {
+        this.playTone(880, 'square', short ? 0.11 : 0.45, 0.05);
+    }
+}
+
+const audio = new SoundEngine();
+
+/**
+ * ============================================================================
+ * 2. BACKGROUND CANVAS PARTICLES (Circuito / Flujo de Silicio sutil)
+ * ============================================================================
+ */
+(function initCanvas() {
+    const canvas = document.getElementById('bg-canvas');
+    const ctx = canvas.getContext('2d');
+    let width, height, particles;
+
+    function resize() {
+        width = canvas.width = window.innerWidth;
+        height = canvas.height = window.innerHeight;
+    }
+
+    function createParticles() {
+        const count = Math.min(48, Math.floor((width * height) / 28000));
+        particles = Array.from({ length: count }, () => ({
+            x: Math.random() * width,
+            y: Math.random() * height,
+            vx: (Math.random() - 0.5) * 0.35,
+            vy: (Math.random() - 0.5) * 0.35,
+            r: Math.random() * 1.8 + 0.8,
+            color: Math.random() > 0.5 ? 'rgba(0, 240, 255, 0.35)' : 'rgba(139, 92, 246, 0.35)'
+        }));
+    }
+
+    function animate() {
+        ctx.clearRect(0, 0, width, height);
+        for (let i = 0; i < particles.length; i++) {
+            const p = particles[i];
+            p.x += p.vx;
+            p.y += p.vy;
+
+            if (p.x < 0 || p.x > width) p.vx *= -1;
+            if (p.y < 0 || p.y > height) p.vy *= -1;
+
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+            ctx.fillStyle = p.color;
+            ctx.fill();
+
+            for (let j = i + 1; j < particles.length; j++) {
+                const p2 = particles[j];
+                const dx = p.x - p2.x;
+                const dy = p.y - p2.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist < 135) {
+                    ctx.beginPath();
+                    ctx.moveTo(p.x, p.y);
+                    ctx.lineTo(p2.x, p2.y);
+                    ctx.strokeStyle = `rgba(0, 240, 255, ${0.08 * (1 - dist / 135)})`;
+                    ctx.lineWidth = 0.7;
+                    ctx.stroke();
+                }
+            }
+        }
+        requestAnimationFrame(animate);
+    }
+
+    window.addEventListener('resize', () => { resize(); createParticles(); });
+    resize();
+    createParticles();
+    animate();
+})();
+
+/**
+ * ============================================================================
+ * 3. BANCO DE CONOCIMIENTOS Y PREGUNTAS (+60 PREGUNTAS DE 1CFMC)
+ * ============================================================================
+ */
+const QUESTION_BANK = [
+    // --- MISIÓN 1: EL DESPERTAR DE LA PLACA (POST, ROM/CMOS, CR2032, JUMPERS) ---
+    {
+        id: 'm1_1', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Qué significan las siglas BIOS y cuál es su función principal al encender el equipo?',
+        options: [
+            'Basic Input/Output System; inicializar y comprobar el hardware antes de cargar el Sistema Operativo',
+            'Binary Integrated Operating Software; gestionar las particiones del disco duro en tiempo real',
+            'Basic Internal Output Service; controlar únicamente la velocidad de los ventiladores de la caja',
+            'Boot Interface Operating System; cifrar los archivos del usuario antes de iniciar Windows'
+        ],
+        answer: 0,
+        explanation: 'BIOS (Basic Input/Output System) es el firmware almacenado en la placa base encargado de realizar el POST, inicializar dispositivos y transferir el control al gestor de arranque del SO.'
+    },
+    {
+        id: 'm1_2', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Qué ocurre exactamente durante la fase POST (Power-On Self-Test)?',
+        options: [
+            'Se actualiza automáticamente el firmware desde Internet',
+            'La BIOS verifica que componentes críticos como CPU, RAM y tarjeta gráfica funcionen correctamente',
+            'Se formatea la memoria caché L3 del procesador para liberar espacio',
+            'El sistema operativo comprime el registro de Windows'
+        ],
+        answer: 1,
+        explanation: 'El POST (Autocomprobación al Encender) testea CPU, memoria RAM, gráfica y buses. Si todo está correcto, suele emitir un único pitido corto y continúa el arranque.'
+    },
+    {
+        id: 'm1_3', mission: 1, category: 'BIOS & Arranque',
+        q: 'Enciendes un PC recién montado y la placa base no da imagen, emitiendo una secuencia de pitidos repetitivos (ej. 1 largo y 2 o 3 cortos según fabricante). ¿Cómo diagnosticas el fallo?',
+        options: [
+            'Consultando la tabla de códigos POST (Beep Codes) o LEDs Debug del fabricante de la BIOS/placa',
+            'Cambiando la pasta térmica del procesador inmediatamente',
+            'Sustituyendo el cable SATA de la unidad óptica',
+            'Pulsando F12 repetidamente para entrar en modo seguro de Windows'
+        ],
+        answer: 0,
+        explanation: 'Cuando no hay salida de vídeo para mostrar errores en pantalla, la BIOS comunica fallos críticos de RAM, GPU o CPU mediante códigos sonoros (Beep Codes), LEDs EZ-Debug o displays POST de 2 dígitos.'
+    },
+    {
+        id: 'm1_4', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Cuál es la diferencia entre la memoria donde reside el programa BIOS y la memoria CMOS?',
+        options: [
+            'Son exactamente el mismo chip volátil que se borra al apagar el ordenador',
+            'El firmware BIOS reside en memoria no volátil (EEPROM/Flash), mientras que la configuración del usuario y reloj RTC se guardan en CMOS alimentada por la pila CR2032',
+            'La CMOS contiene el código del sistema operativo y la BIOS solo guarda la fecha',
+            'La BIOS funciona con la pila CR2032 y la CMOS se alimenta directamente de la GPU'
+        ],
+        answer: 1,
+        explanation: 'El programa BIOS está grabado en memoria Flash (no volátil, reescribible al flashear). Los ajustes personalizados (orden de arranque, hora, perfiles) se almacenan en la RAM CMOS mantenida por la pila botón CR2032 (3V).'
+    },
+    {
+        id: 'm1_5', mission: 1, category: 'BIOS & Arranque',
+        q: 'Un cliente te trae un PC que cada mañana al enchufarlo tiene la fecha en 01/01/2000 y pide pulsar F1 para cargar valores por defecto. ¿Cuál es la causa más probable?',
+        options: [
+            'El microprocesador tiene los pines doblados',
+            'La pila botón CR2032 de la placa base está agotada y la memoria CMOS pierde los datos sin corriente',
+            'El disco SSD NVMe ha superado su límite de escrituras',
+            'El modo Secure Boot está bloqueando el reloj del sistema'
+        ],
+        answer: 1,
+        explanation: 'Al agotarse la pila CR2032 (por debajo de ~2.7V), cuando el equipo queda desconectado de la red eléctrica, el chip CMOS y el reloj en tiempo real (RTC) pierden su alimentación y se resetean.'
+    },
+    {
+        id: 'm1_6', mission: 1, category: 'BIOS & Arranque',
+        q: 'Has configurado un overclock inestable o has olvidado la contraseña de supervisor de la BIOS y el PC no arranca. ¿Qué procedimiento hardware devuelve la configuración de fábrica?',
+        options: [
+            'Hacer un Clear CMOS mediante el jumper JBAT1/CLRTC, botón trasero Clear CMOS o retirando la pila unos minutos sin corriente',
+            'Desconectar el ventilador de la CPU durante 30 segundos',
+            'Formatear el disco duro desde otro ordenador',
+            'Conectar el monitor a la salida HDMI de la placa base en lugar de la gráfica'
+        ],
+        answer: 0,
+        explanation: 'Hacer un Clear CMOS cortocircuita temporalmente el circuito de alimentación de la CMOS (con el PC desenchufado), borrando los parámetros corruptos y restaurando los valores por defecto de fábrica.'
+    },
+    {
+        id: 'm1_7', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Qué teclas suelen utilizarse habitualmente en los fabricantes de placas base para entrar en la utilidad de configuración BIOS/UEFI durante el arranque?',
+        options: [
+            'Supr (Del), F2, F10 o F1 según el fabricante',
+            'Ctrl + Alt + Supr simultáneamente dentro de Windows',
+            'Bloq Mayús + Tabulador',
+            'Alt + F4 justo cuando aparece el logotipo de Windows'
+        ],
+        answer: 0,
+        explanation: 'Dependiendo del fabricante (ASUS, MSI, Gigabyte, HP, Lenovo, Dell), las teclas estándar durante el POST son Supr (Del), F2, F10, F1 o Esc.'
+    },
+    {
+        id: 'm1_8', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Qué riesgo grave conlleva un corte de suministro eléctrico mientras se está actualizando ("flasheando") el firmware de la BIOS/UEFI?',
+        options: [
+            'Se borran las fotos del escritorio de Windows',
+            'La placa base puede quedar inservible ("brickeada") al corromperse el código de arranque, salvo que tenga Dual BIOS o BIOS Flashback',
+            'La fuente de alimentación reduce su potencia a la mitad',
+            'El procesador pierde permanentemente la mitad de sus núcleos'
+        ],
+        answer: 1,
+        explanation: 'Si el código de arranque de la memoria Flash queda a medio escribir, la placa no podrá ejecutar el POST. Tecnologías como Dual BIOS (chip de respaldo) o USB BIOS Flashback permiten recuperarla sin CPU ni RAM.'
+    },
+    {
+        id: 'm1_9', mission: 1, category: 'BIOS & Arranque',
+        q: '¿Cuál es el orden lógico de la secuencia de arranque de un ordenador desde que pulsamos el botón de encendido?',
+        options: [
+            'Sistema Operativo -> Gestor de Arranque -> POST -> BIOS',
+            'Señal Power Good -> Ejecución BIOS/UEFI -> POST -> Búsqueda de dispositivo de arranque -> Bootloader -> Sistema Operativo',
+            'POST -> Carga de drivers de Windows -> BIOS -> Señal Power Good',
+            'CMOS -> Memoria Virtual -> Bootloader -> POST'
+        ],
+        answer: 1,
+        explanation: '1) La fuente envía Power Good a la placa. 2) La CPU lee la dirección de inicio de la BIOS/UEFI. 3) Se ejecuta el POST. 4) Se busca el bootloader en la unidad configurada. 5) Carga el SO.'
+    },
+
+    // --- MISIÓN 2: LEGACY BIOS VS UEFI ---
+    {
+        id: 'm2_1', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Qué significan las siglas UEFI y por qué sustituyó a la BIOS tradicional (Legacy)?',
+        options: [
+            'Unified Extensible Firmware Interface; ofrece arquitectura de 32/64 bits, soporte de discos >2.2 TB, interfaz gráfica con ratón y mayor seguridad',
+            'Universal Electronic File Integration; permite conectar impresoras por puerto paralelo',
+            'Unified External Flash Input; sirve exclusivamente para ordenadores portátiles Apple',
+            'User Extensible Firmware Installer; elimina la necesidad de tener memoria RAM'
+        ],
+        answer: 0,
+        explanation: 'UEFI supera las limitaciones históricas de Legacy BIOS (modo real de 16 bits, 1 MB direccionable, solo teclado y límite de 2.2 TB en discos).'
+    },
+    {
+        id: 'm2_2', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: 'Tienes un disco duro nuevo de 4 TB y quieres aprovechar toda su capacidad como unidad de arranque en un sistema moderno. ¿Qué combinación debes usar?',
+        options: [
+            'Legacy BIOS + Tabla de particiones MBR',
+            'Modo UEFI + Tabla de particiones GPT (GUID Partition Table)',
+            'Legacy BIOS + Sistema de archivos FAT16',
+            'UEFI + Tabla de particiones MBR con CSM activo'
+        ],
+        answer: 1,
+        explanation: 'MBR utiliza direccionamiento de 32 bits, lo que limita las particiones y discos arrancables a 2.2 TB (2 TiB) y máximo 4 particiones primarias. GPT con UEFI soporta discos de hasta 9.4 ZB y hasta 128 particiones.'
+    },
+    {
+        id: 'm2_3', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿En qué modo de ejecución de procesador opera la BIOS tradicional (Legacy) durante el arranque?',
+        options: [
+            'Modo protegido de 64 bits con direccionamiento ilimitado',
+            'Modo real de 16 bits con un límite de 1 MB de memoria direccionable',
+            'Modo hipervisor multinúcleo de 128 bits',
+            'Modo nativo ARM de bajo consumo'
+        ],
+        answer: 1,
+        explanation: 'Legacy BIOS sigue atada al modo real de 16 bits heredado del Intel 8086, limitando el espacio de código inicial a 1 MB, mientras que UEFI corre en modo de 32 o 64 bits.'
+    },
+    {
+        id: 'm2_4', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Cuál es la función principal de la característica "Secure Boot" (Arranque Seguro) en UEFI?',
+        options: [
+            'Acelerar la velocidad de lectura del disco SSD un 200%',
+            'Verificar las firmas digitales del gestor de arranque y controladores críticos para impedir la ejecución de rootkits o malware antes de cargar el SO',
+            'Bloquear el acceso a Internet hasta que el usuario introduzca su huella dactilar',
+            'Evitar que el ordenador se apague si se va la luz'
+        ],
+        answer: 1,
+        explanation: 'Secure Boot comprueba criptográficamente que el bootloader y los drivers UEFI estén firmados por una entidad de confianza (como Microsoft o el fabricante), bloqueando bootkits.'
+    },
+    {
+        id: 'm2_5', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Para qué sirve el módulo CSM (Compatibility Support Module) dentro de una interfaz UEFI?',
+        options: [
+            'Para emular un entorno Legacy BIOS y permitir arrancar sistemas operativos antiguos o discos formateados en MBR',
+            'Para overclockear automáticamente las memorias DDR5',
+            'Para gestionar la iluminación RGB de los ventiladores',
+            'Para conectar dos tarjetas gráficas en SLI/CrossFire'
+        ],
+        answer: 0,
+        explanation: 'CSM proporciona retrocompatibilidad con Legacy BIOS (int 10h, arranque MBR). Para usar Windows 11 o Resizable BAR de forma nativa, CSM debe estar desactivado.'
+    },
+    {
+        id: 'm2_6', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Dónde almacena UEFI los archivos ejecutables (.efi) de los gestores de arranque de los distintos sistemas operativos instalados?',
+        options: [
+            'En el primer sector físico de 512 bytes del disco (MBR)',
+            'En una partición dedicada llamada ESP (EFI System Partition) formateada habitualmente en FAT32',
+            'Dentro de la memoria caché L1 del procesador',
+            'En la pila botón CR2032'
+        ],
+        answer: 1,
+        explanation: 'UEFI utiliza la partición ESP (EFI System Partition) en formato FAT32 (típicamente de 100 a 500 MB) donde residen los archivos .efi de Windows, GRUB (Linux), etc.'
+    },
+    {
+        id: 'm2_7', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Qué consigue la opción "Fast Boot" (Arranque Rápido) en la configuración UEFI?',
+        options: [
+            'Aumenta el voltaje del procesador al máximo durante 10 segundos',
+            'Omite ciertas comprobaciones exhaustivas del POST y retrasos de inicialización de puertos USB/red para reducir el tiempo de arranque',
+            'Desinstala programas innecesarios del sistema operativo',
+            'Convierte un disco duro mecánico HDD en un SSD'
+        ],
+        answer: 1,
+        explanation: 'Fast Boot agiliza el POST omitiendo tests redundantes de RAM o inicialización completa de periféricos USB hasta que el SO tome el control.'
+    },
+    {
+        id: 'm2_8', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Qué requisito de seguridad integrado en el firmware UEFI/CPU exige Windows 11 para poder instalarse de forma oficial?',
+        options: [
+            'TPM 2.0 (Trusted Platform Module / fTPM / PTT) y Secure Boot habilitados',
+            'Tener activado el modo Legacy MBR y CSM',
+            'Una tarjeta gráfica con al menos 16 GB de VRAM',
+            'Desactivar la virtualización por hardware'
+        ],
+        answer: 0,
+        explanation: 'Windows 11 requiere arranque UEFI nativo (sin CSM), Secure Boot activado y el módulo criptográfico TPM 2.0 (integrado en CPU como AMD fTPM o Intel PTT).'
+    },
+    {
+        id: 'm2_9', mission: 2, category: 'Legacy BIOS vs UEFI',
+        q: '¿Qué ventaja ofrece UEFI respecto a la conectividad de red en comparación con Legacy BIOS?',
+        options: [
+            'UEFI incluye pilas de red integradas que permiten diagnóstico remoto, arranque PXE avanzado y actualización de firmware directamente desde Internet',
+            'UEFI incorpora una antena Wi-Fi 7 dentro del chip ROM',
+            'Legacy BIOS permitía navegar por páginas web y UEFI lo eliminó',
+            'No hay ninguna diferencia de red entre ambas'
+        ],
+        answer: 0,
+        explanation: 'Gracias a su arquitectura modular y controladores independientes de la plataforma, UEFI soporta red nativa para actualizaciones online y despliegue empresarial.'
+    },
+
+    // --- MISIÓN 3: ANATOMÍA DEL SILICIO (ARQUITECTURA INTERNA CPU) ---
+    {
+        id: 'm3_1', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Qué componente interno del microprocesador se encarga de realizar las operaciones matemáticas (suma, resta) y lógicas (AND, OR, NOT, comparaciones)?',
+        options: [
+            'La Unidad Aritmético-Lógica (ALU)',
+            'El Controlador PCI Express',
+            'La memoria ROM CMOS',
+            'El puente sur (Southbridge)'
+        ],
+        answer: 0,
+        explanation: 'La ALU (Arithmetic Logic Unit) es el bloque ejecutor que realiza cálculos aritméticos y operaciones lógicas con los datos procedentes de los registros.'
+    },
+    {
+        id: 'm3_2', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Cuál es la función de la Unidad de Control (UC) dentro de la CPU?',
+        options: [
+            'Almacenar de forma permanente el sistema operativo',
+            'Buscar las instrucciones en memoria, decodificarlas y coordinar el flujo de datos enviando señales de control al resto de componentes',
+            'Regular la velocidad de giro de los ventiladores de la caja',
+            'Convertir la corriente alterna de 230V en corriente continua'
+        ],
+        answer: 1,
+        explanation: 'La Unidad de Control (UC) dirige el ciclo de instrucción (Fetch - Decode - Execute), coordinando a la ALU, los registros y los buses mediante señales de control.'
+    },
+    {
+        id: 'm3_3', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Qué son los Registros del procesador y qué los diferencia de la memoria RAM?',
+        options: [
+            'Son pequeñas celdas de memoria ultrarrápida dentro del propio núcleo de la CPU que almacenan datos e instrucciones en ejecución inmediata',
+            'Son sectores reservados en el disco duro SSD para archivos temporales',
+            'Son los conectores metálicos externos del socket',
+            'Son más lentos que la memoria caché L3 pero tienen mayor capacidad'
+        ],
+        answer: 0,
+        explanation: 'Los registros (Acumulador, Contador de Programa, Registro de Instrucción, etc.) están en la cúspide de la jerarquía de memoria: son los más rápidos (acceso en 1 ciclo) pero de capacidad mínima (bits/bytes).'
+    },
+    {
+        id: 'm3_4', mission: 3, category: 'Arquitectura CPU',
+        q: 'Ordena de MAYOR a MENOR velocidad de acceso (y de menor a mayor capacidad) la jerarquía de memoria de un ordenador:',
+        options: [
+            'Registros CPU > Caché L1 > Caché L2 > Caché L3 > Memoria RAM > Almacenamiento SSD/HDD',
+            'Memoria RAM > Caché L3 > Caché L1 > Registros CPU > SSD',
+            'Caché L3 > Caché L2 > Caché L1 > Registros CPU > RAM',
+            'SSD NVMe > Registros CPU > RAM > Caché L1 > Caché L2'
+        ],
+        answer: 0,
+        explanation: 'Cuanto más cerca está la memoria del núcleo de ejecución, más rápida y costosa por bit es: Registros -> L1 (por núcleo) -> L2 (por núcleo) -> L3 (compartida) -> RAM -> SSD.'
+    },
+    {
+        id: 'm3_5', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Cuál es la diferencia fundamental entre los tres buses internos/del sistema que comunican la CPU con la memoria y periféricos?',
+        options: [
+            'Bus de Datos (transporta información bidireccional), Bus de Direcciones (indica ubicación en memoria, unidireccional desde CPU) y Bus de Control (sincroniza lectura/escritura)',
+            'Bus de Datos (lleva electricidad), Bus de Direcciones (lleva vídeo) y Bus de Control (lleva audio)',
+            'Todos los buses son unidireccionales y solo envían datos hacia el disco duro',
+            'El Bus de Direcciones determina la frecuencia en GHz del monitor'
+        ],
+        answer: 0,
+        explanation: 'El ancho del Bus de Datos (ej. 64 bits) determina cuántos bits se transfieren a la vez; el ancho del Bus de Direcciones determina cuánta memoria física máxima puede direccionar la CPU.'
+    },
+    {
+        id: 'm3_6', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Qué ocurre durante las 3 fases clásicas del ciclo de ejecución de una instrucción en la CPU?',
+        options: [
+            '1. Captación (Fetch) de memoria -> 2. Decodificación (Decode) por la UC -> 3. Ejecución (Execute) en la ALU/registros',
+            '1. Compilación -> 2. Formateo -> 3. Reinicio',
+            '1. Ejecución -> 2. Captación -> 3. Borrado de caché',
+            '1. Lectura de disco -> 2. Renderizado 3D -> 3. Envío por red'
+        ],
+        answer: 0,
+        explanation: 'En cada ciclo de instrucción, el Contador de Programa (PC) apunta a la siguiente instrucción, se trae (Fetch), la UC la interpreta (Decode) y se ejecuta (Execute).'
+    },
+    {
+        id: 'm3_7', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Qué diferencia existe entre la memoria Caché L1 y la memoria Caché L3 en un procesador moderno multinúcleo?',
+        options: [
+            'La L1 es extremadamente rápida, pequeña y privada de cada núcleo (dividida en L1d datos y L1i instrucciones); la L3 es mucho mayor y compartida entre todos los núcleos',
+            'La L1 está soldada en la placa base y la L3 va dentro de los módulos RAM',
+            'La L3 es más rápida que la L1 pero solo funciona cuando el PC está en reposo',
+            'No existe diferencia; ambas tienen exactamente la misma latencia y tamaño'
+        ],
+        answer: 0,
+        explanation: 'La caché L1 tiene latencias de ~1 nanosegundo y decenas de KB por núcleo, mientras que la L3 alcanza decenas de MB (ej. 32 MB o 96 MB en modelos 3D V-Cache) compartida por toda la CPU.'
+    },
+    {
+        id: 'm3_8', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Dónde se encuentra integrado hoy en día el Controlador de Memoria (IMC) y los carriles principales PCIe para la tarjeta gráfica?',
+        options: [
+            'Dentro del propio encapsulado del microprocesador (SoC / die de CPU), reduciendo drásticamente la latencia',
+            'En un chip externo llamado puente norte (Northbridge) situado junto a los puertos USB',
+            'Dentro de la fuente de alimentación modular',
+            'En el chip de sonido Realtek de la placa base'
+        ],
+        answer: 0,
+        explanation: 'Antiguamente el controlador de memoria estaba en el Northbridge del chipset. Desde hace más de una década está integrado dentro de la propia CPU para maximizar el ancho de banda y bajar la latencia.'
+    },
+    {
+        id: 'm3_9', mission: 3, category: 'Arquitectura CPU',
+        q: '¿Qué diferencia a las arquitecturas CISC (como x86-64 de Intel/AMD) frente a RISC (como ARM)?',
+        options: [
+            'CISC utiliza instrucciones complejas de longitud variable; RISC emplea instrucciones simples, uniformes y muy optimizadas para ejecutarse en un solo ciclo con bajo consumo',
+            'CISC solo sirve para teléfonos móviles y RISC exclusivamente para supercomputadores',
+            'RISC no utiliza registros internos ni memoria caché',
+            'CISC funciona sin electricidad gracias a transistores ópticos'
+        ],
+        answer: 0,
+        explanation: 'x86-64 (CISC) ofrece un repertorio extenso de instrucciones complejas (aunque internamente las traduce a micro-operaciones tipo RISC), mientras ARM (RISC) destaca por su eficiencia energética.'
+    },
+
+    // --- MISIÓN 4: RENDIMIENTO Y FRECUENCIAS ---
+    {
+        id: 'm4_1', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: 'Si un procesador tiene un reloj base (BCLK) de 100 MHz y un multiplicador de x48, ¿a qué frecuencia final estará trabajando?',
+        options: [
+            '4.8 GHz (4800 MHz)',
+            '480 MHz (0.48 GHz)',
+            '148 MHz',
+            '48 GHz'
+        ],
+        answer: 0,
+        explanation: 'Frecuencia CPU = Reloj Base (BCLK) × Multiplicador. En este caso: 100 MHz × 48 = 4800 MHz = 4.8 GHz.'
+    },
+    {
+        id: 'm4_2', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: 'Dos procesadores trabajan exactamente a la misma frecuencia de 4.0 GHz, pero el modelo moderno rinde un 25% más en tareas mononúcleo. ¿Qué parámetro explica esta mejora?',
+        options: [
+            'Un mayor IPC (Instrucciones Por Ciclo) gracias a mejoras en su microarquitectura',
+            'Que tiene una pila CR2032 de mayor voltaje',
+            'Que utiliza un cable de alimentación más grueso',
+            'Que su socket tiene menos pines de tierra'
+        ],
+        answer: 0,
+        explanation: 'El rendimiento real de un núcleo depende de: Rendimiento = Frecuencia × IPC. Un mayor IPC permite ejecutar más trabajo útil en cada ciclo de reloj.'
+    },
+    {
+        id: 'm4_3', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué diferencia existe entre un núcleo físico (Core) y un hilo de ejecución lógico (Thread / Hyper-Threading / SMT)?',
+        options: [
+            'Un núcleo físico es una unidad de hardware real con su propia ALU/FPU; SMT/Hyper-Threading permite que un núcleo físico gestione dos hilos simultáneos aprovechando tiempos muertos de ejecución',
+            'Un hilo lógico es un segundo procesador soldado debajo de la placa base',
+            'Tener 8 núcleos y 16 hilos significa que el procesador tiene 16 núcleos físicos reales',
+            'Los hilos lógicos solo sirven para mover el puntero del ratón'
+        ],
+        answer: 0,
+        explanation: 'Tecnologías como Intel Hyper-Threading o AMD SMT duplican los registros de estado por núcleo para alimentar mejor las unidades de ejecución, mejorando el rendimiento multihilo entre un 15% y un 30%.'
+    },
+    {
+        id: 'm4_4', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué significa la nomenclatura de litografía o nodo de fabricación de un chip (por ejemplo, 5 nm o 3 nm)?',
+        options: [
+            'Indica la escala de miniaturización de los transistores; a menor escala, caben más transistores en el mismo espacio con menor consumo eléctrico y mayor eficiencia',
+            'Es el grosor en milímetros del disipador de aluminio incluido en la caja',
+            'Es la distancia máxima en metros a la que llega el Wi-Fi del procesador',
+            'Indica el número máximo de gigabytes de disco duro soportados'
+        ],
+        answer: 0,
+        explanation: 'Reducir el nodo de fabricación (nanómetros) permite integrar miles de millones de transistores en un dado diminuto, reduciendo fugas eléctricas y mejorando eficiencia/frecuencia.'
+    },
+    {
+        id: 'm4_5', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué indica el TDP (Thermal Design Power) expresado en vatios (W) en las especificaciones de un microprocesador?',
+        options: [
+            'La cantidad máxima de calor (energía térmica) que el sistema de refrigeración debe ser capaz de disipar bajo carga típica',
+            'El consumo mínimo cuando el ordenador está apagado',
+            'La velocidad de transferencia de los puertos USB 3.2',
+            'La capacidad máxima de la fuente de alimentación en voltios'
+        ],
+        answer: 0,
+        explanation: 'El TDP (ej. 65W, 125W) orienta al técnico para elegir un disipador y una placa base (fases VRM) capaces de mantener el procesador dentro de temperaturas seguras.'
+    },
+    {
+        id: 'm4_6', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: 'En procesadores Intel de escritorio, ¿qué indica habitualmente la letra "K" al final del modelo (ej. Core i7-14700K) y la letra "F" (ej. 14700F)?',
+        options: [
+            '"K" indica multiplicador desbloqueado para overclocking; "F" indica que carece de gráficos integrados (iGPU) y requiere tarjeta gráfica dedicada',
+            '"K" indica bajo consumo para portátiles; "F" indica que incluye refrigeración líquida',
+            '"K" significa que solo funciona con Linux; "F" significa que es compatible con DDR3',
+            'Ambas letras indican que el procesador está soldado a la placa base'
+        ],
+        answer: 0,
+        explanation: 'Conocer la nomenclatura evita errores graves en tienda/taller: montar un procesador "F" sin tarjeta gráfica dedicada provocará que el equipo no dé señal de vídeo.'
+    },
+    {
+        id: 'm4_7', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué es una arquitectura híbrida de núcleos (como los P-Cores y E-Cores en Intel o Zen/Zen-c en AMD)?',
+        options: [
+            'Combinar núcleos de alto rendimiento (P-Cores) para tareas pesadas y juegos con núcleos de alta eficiencia (E-Cores) para procesos en segundo plano y ahorro energético',
+            'Mezclar un procesador Intel y un procesador AMD en el mismo socket',
+            'Un procesador que funciona mitad con corriente eléctrica y mitad con energía solar',
+            'Usar la memoria RAM como si fuera un disco duro mecánico'
+        ],
+        answer: 0,
+        explanation: 'Las arquitecturas híbridas optimizan el rendimiento multihilo y el consumo energético asignando cada tarea al tipo de núcleo más adecuado mediante el planificador del SO.'
+    },
+    {
+        id: 'm4_8', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué función cumplen las fases de alimentación VRM (Voltage Regulator Module) situadas alrededor del socket en la placa base?',
+        options: [
+            'Convertir los 12V procedentes de la fuente de alimentación en el voltaje estable y preciso (~1.1V - 1.35V) que necesita el microprocesador',
+            'Almacenar la configuración de la BIOS cuando se quita la pila',
+            'Aumentar la velocidad de rotación de los discos duros SATA',
+            'Filtrar los virus que entran por el cable Ethernet'
+        ],
+        answer: 0,
+        explanation: 'Un buen diseño VRM con disipadores adecuados es vital para procesadores de alto TDP o cuando se realiza overclocking, evitando caídas de voltaje o sobrecalentamiento.'
+    },
+    {
+        id: 'm4_9', mission: 4, category: 'Rendimiento & Frecuencias',
+        q: '¿Qué son los perfiles XMP (Intel) y EXPO (AMD) que se activan en la UEFI?',
+        options: [
+            'Perfiles de overclocking certificado almacenados en la memoria RAM para que funcione a su velocidad y latencias anunciadas en lugar de la velocidad base JEDEC',
+            'Sistemas de cifrado para proteger el disco duro frente a robos',
+            'Modos de ahorro de energía que apagan la tarjeta gráfica',
+            'Controladores para ratones inalámbricos dentro de la BIOS'
+        ],
+        answer: 0,
+        explanation: 'Por defecto, las memorias DDR4/DDR5 arrancan a velocidades estándar JEDEC (ej. 2133 MHz o 4800 MHz). Activar XMP/EXPO aplica automáticamente el voltaje, frecuencia y latencias óptimas.'
+    },
+
+    // --- MISIÓN 5: SOCKETS, ENCAPSULADOS Y REFRIGERACIÓN ---
+    {
+        id: 'm5_1', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿Cuál es la diferencia física principal entre un zócalo PGA (Pin Grid Array) y un zócalo LGA (Land Grid Array)?',
+        options: [
+            'En PGA los pines están en el propio procesador (ej. AMD AM4); en LGA los pines/contactos están en el socket de la placa base y el procesador tiene contactos planos (ej. Intel LGA1700, AMD AM5)',
+            'PGA se utiliza únicamente para tarjetas gráficas y LGA para memoria RAM',
+            'En LGA el procesador va soldado con estaño y nunca puede retirarse',
+            'PGA tiene más de 10.000 pines y LGA solo tiene 4 pines'
+        ],
+        answer: 0,
+        explanation: 'En PGA (como AM4) hay que tener cuidado de no doblar los pines de la CPU. En LGA (LGA1700, LGA1851, AM5) los delicados pines están en la placa base, por lo que hay que proteger el zócalo con su tapa plástica.'
+    },
+    {
+        id: 'm5_2', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿Qué caracteriza al encapsulado BGA (Ball Grid Array) utilizado en la mayoría de portátiles ultrafinos, smartphones y consolas?',
+        options: [
+            'El procesador va soldado directamente a la placa base mediante microesferas de estaño, por lo que no puede actualizarse ni sustituirse fácilmente',
+            'Permite cambiar el procesador sin herramientas mediante una palanca lateral ZIF',
+            'Utiliza refrigeración por nitrógeno líquido integrada',
+            'Es un zócalo exclusivo para servidores con 4 procesadores'
+        ],
+        answer: 0,
+        explanation: 'BGA ahorra altura y costes de zócalo en equipos compactos, pero sacrifica la capacidad de ampliación del microprocesador.'
+    },
+    {
+        id: 'm5_3', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿Por qué es imprescindible aplicar pasta térmica entre el IHS (difusor de calor) de la CPU y la base del disipador?',
+        options: [
+            'Para rellenar las microscópicas imperfecciones de ambas superficies metálicas y eliminar el aire (que es un pésimo conductor térmico), mejorando la transferencia de calor',
+            'Para pegar físicamente el disipador al procesador y que no hagan falta tornillos',
+            'Para aislar eléctricamente el procesador y evitar que consuma vatios',
+            'Para lubricar el ventilador interno del procesador'
+        ],
+        answer: 0,
+        explanation: 'El aire atrapado en las microrugosidades actúa como aislante térmico. Una fina capa de pasta térmica desplaza ese aire y maximiza la conductividad térmica hacia el disipador.'
+    },
+    {
+        id: 'm5_4', mission: 5, category: 'Sockets & Refrigeración',
+        q: 'Estás ejecutando una prueba de estrés y notas que la CPU alcanza 100 °C y de repente baja su frecuencia de 5.0 GHz a 3.2 GHz reduciendo el rendimiento. ¿Cómo se llama este fenómeno?',
+        options: [
+            'Thermal Throttling (estrangulamiento térmico) como mecanismo de autoprotección para evitar daños físicos',
+            'Dual Channel automático',
+            'Overclocking dinámico Turbo Boost',
+            'Modo Hibernación Profunda'
+        ],
+        answer: 0,
+        explanation: 'El Thermal Throttling reduce voltaje y frecuencia automáticamente cuando se alcanza el límite térmico (TjMax) para evitar la destrucción del silicio.'
+    },
+    {
+        id: 'm5_5', mission: 5, category: 'Sockets & Refrigeración',
+        q: 'Un compañero monta un disipador de torre nuevo, pero el PC se apaga por temperatura a los 30 segundos de encenderlo. Al desmontarlo, ves que el IHS está limpio y el disipador tiene un plástico transparente en la base. ¿Qué ocurrió?',
+        options: [
+            'Olvidó retirar la pegatina protectora de plástico de la base de cobre del disipador, impidiendo la transferencia de calor',
+            'Aplicó demasiada memoria caché L2 en la BIOS',
+            'El cable HDMI estaba conectado al revés',
+            'La fuente de alimentación tenía demasiada certificación 80 Plus Gold'
+        ],
+        answer: 0,
+        explanation: 'Un error clásico de montaje: dejar el film protector de plástico en la base del disipador o bloque de líquida actúa como aislante térmico total.'
+    },
+    {
+        id: 'm5_6', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿Qué es un zócalo ZIF (Zero Insertion Force)?',
+        options: [
+            'Un zócalo con una palanca mecánica que permite insertar el procesador sin ejercer presión vertical sobre sus pines, fijándolo al bajar la palanca',
+            'Un zócalo que no requiere pasta térmica',
+            'Un conector exclusivo para unidades M.2 NVMe',
+            'Un sistema de montaje sin tornillos para fuentes ATX'
+        ],
+        answer: 0,
+        explanation: 'Los sockets ZIF permiten alinear el triángulo dorado de la esquina del procesador con el del socket y dejarlo caer suavemente sin forzarlo antes de cerrar la palanca.'
+    },
+    {
+        id: 'm5_7', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿Cómo funcionan los "heatpipes" (tubos de calor) de cobre presentes en los disipadores por aire modernos?',
+        options: [
+            'Contienen un líquido en su interior que se evapora al absorber calor en la base, sube hacia las aletas de aluminio donde se condensa cediendo el calor al aire del ventilador, y vuelve a bajar por capilaridad',
+            'Son barras macizas de plástico que absorben el ruido de los ventiladores',
+            'Transportan agua directamente desde el grifo hasta la placa base',
+            'Conducen electricidad desde la fuente hasta la tarjeta gráfica'
+        ],
+        answer: 0,
+        explanation: 'El cambio de fase (evaporación/condensación) dentro de un heatpipe sellado al vacío transporta el calor decenas de veces más rápido que el cobre macizo.'
+    },
+    {
+        id: 'm5_8', mission: 5, category: 'Sockets & Refrigeración',
+        q: '¿En qué conector específico de la placa base debes conectar siempre el ventilador principal del disipador de la CPU?',
+        options: [
+            'En el conector de 4 pines etiquetado como CPU_FAN',
+            'En cualquier conector Molex de 4 pines directo de la fuente',
+            'En el conector JFP1 del panel frontal',
+            'En el puerto USB 2.0 interno'
+        ],
+        answer: 0,
+        explanation: 'Conectar el ventilador a CPU_FAN permite el control PWM según la temperatura de la CPU y evita el error "CPU Fan Error!" en el POST.'
+    },
+
+    // --- MISIÓN 6: DIAGNÓSTICO MAESTRO EN EL BANCO DE PRUEBAS ---
+    {
+        id: 'm6_1', mission: 6, category: 'Diagnóstico Técnico',
+        q: 'Actualizas una placa base AM4 antigua para instalar un procesador Ryzen 5000 nuevo. El PC enciende ventiladores pero no da vídeo. ¿Qué paso previo faltó probablemente?',
+        options: [
+            'Actualizar el firmware BIOS/UEFI con un procesador compatible anterior (o mediante BIOS Flashback) para añadir el microcódigo AGESA de la nueva generación',
+            'Cambiar la pila CR2032 por una de 9 voltios',
+            'Formatear el disco duro en sistema de archivos FAT32',
+            'Activar el modo CSM para discos IDE'
+        ],
+        answer: 0,
+        explanation: 'Aunque el socket físico sea idéntico (AM4), la placa necesita tener grabado el microcódigo (AGESA) en su BIOS/UEFI para reconocer arquitecturas posteriores.'
+    },
+    {
+        id: 'm6_2', mission: 6, category: 'Diagnóstico Técnico',
+        q: 'Quieres crear una máquina virtual con VirtualBox o VMware de 64 bits en un PC con Windows, pero el hipervisor indica que la aceleración por hardware no está disponible. ¿Qué debes activar en la UEFI?',
+        options: [
+            'Intel VT-x (Virtualization Technology) o AMD-V (SVM Mode)',
+            'Fast Boot Ultra',
+            'Wake-on-LAN',
+            'Above 4G Decoding exclusivamente'
+        ],
+        answer: 0,
+        explanation: 'Las extensiones de virtualización por hardware (Intel VT-x / AMD SVM) suelen venir desactivadas por defecto en muchas placas base y deben habilitarse en la configuración avanzada de la CPU.'
+    },
+    {
+        id: 'm6_3', mission: 6, category: 'Diagnóstico Técnico',
+        q: 'Al instalar una refrigeración líquida AIO (All-In-One), ¿dónde es recomendable conectar el cable de la bomba de agua para asegurar un flujo constante?',
+        options: [
+            'En el cabezal AIO_PUMP o PUMP_FAN (configurado al 100% / modo DC o PWM constante), y los ventiladores del radiador en CPU_FAN',
+            'En el conector de audio HD_AUDIO',
+            'En el puerto SATA de datos',
+            'Dejarlo desconectado porque la gravedad mueve el agua'
+        ],
+        answer: 0,
+        explanation: 'La bomba necesita voltaje estable (habitualmente 12V constantes) para no sufrir cavitación ni pérdida de caudal, mientras que los ventiladores regulan sus RPM en CPU_FAN.'
+    },
+    {
+        id: 'm6_4', mission: 6, category: 'Diagnóstico Técnico',
+        q: '¿Qué es la tecnología Intel Turbo Boost / AMD Precision Boost?',
+        options: [
+            'La capacidad del procesador para aumentar dinámicamente su frecuencia por encima de la frecuencia base cuando existe margen térmico y energético (TDP)',
+            'Un botón físico en el teclado que duplica la memoria RAM',
+            'Un sistema para acelerar la lectura de discos DVD',
+            'Un modo que desactiva todos los ventiladores para reducir ruido'
+        ],
+        answer: 0,
+        explanation: 'Si la temperatura y el consumo están bajo control, el procesador eleva automáticamente el multiplicador en uno o varios núcleos para maximizar el rendimiento puntual.'
+    },
+    {
+        id: 'm6_5', mission: 6, category: 'Diagnóstico Técnico',
+        q: 'Has clonado un disco antiguo MBR a un SSD nuevo, cambias en la UEFI de "CSM/Legacy" a "UEFI puro" y el sistema muestra "No Bootable Device Found". ¿Por qué ocurre?',
+        options: [
+            'Porque un firmware en modo UEFI nativo (sin CSM) solo puede arrancar discos con estructura GPT y partición EFI (ESP), no discos MBR antiguos',
+            'Porque los cables SATA no soportan UEFI',
+            'Porque el procesador no es compatible con SSD',
+            'Porque la pila de la placa base está puesta al revés'
+        ],
+        answer: 0,
+        explanation: 'Para arrancar en modo UEFI puro es necesario convertir el disco de MBR a GPT (por ejemplo con la herramienta mbr2gpt) para crear la partición ESP.'
+    },
+    {
+        id: 'm6_6', mission: 6, category: 'Diagnóstico Técnico',
+        q: 'En la pantalla principal de la UEFI observas que la temperatura de la CPU en reposo (IDLE) está a 89 °C nada más encender el PC. ¿Qué debes revisar inmediatamente?',
+        options: [
+            'El anclaje del disipador (presión desigual), si se retiró el plástico protector, la pasta térmica o si la bomba AIO está girando',
+            'El orden de arranque de los puertos USB',
+            'Si está activado el perfil XMP de la memoria RAM',
+            'La versión del controlador de la tarjeta de sonido'
+        ],
+        answer: 0,
+        explanation: '89 °C en reposo dentro de la UEFI indica un fallo crítico de contacto térmico o fallo de bomba/ventilador antes siquiera de cargar el sistema operativo.'
+    },
+    {
+        id: 'm6_7', mission: 6, category: 'Diagnóstico Técnico',
+        q: '¿Qué ocurre si montas un módulo de memoria RAM DDR5 de 6000 MT/s en una placa base y no entras nunca a la UEFI para configurar nada?',
+        options: [
+            'Funcionará de manera estable pero a la frecuencia base estándar JEDEC (por ejemplo, 4800 MT/s) hasta que actives el perfil XMP o EXPO',
+            'El ordenador no encenderá ni hará el POST',
+            'La memoria se quemará por exceso de frecuencia',
+            'El sistema operativo la detectará con la mitad de gigabytes'
+        ],
+        answer: 0,
+        explanation: 'Por seguridad y compatibilidad universal, todas las placas arrancan las memorias en el perfil conservador JEDEC; el técnico debe habilitar XMP/EXPO para obtener la velocidad anunciada.'
+    },
+    {
+        id: 'm6_8', mission: 6, category: 'Diagnóstico Técnico',
+        q: '¿Qué función cumple el "Watchdog" o el LED de diagnóstico "BOOT" encendido fijo en una placa base moderna?',
+        options: [
+            'Indica que CPU, DRAM y VGA pasaron el POST correctamente, pero la placa no encuentra ningún dispositivo con un sistema operativo arrancable',
+            'Indica que el microprocesador está quemado',
+            'Indica que la memoria RAM está mal encajada en su ranura',
+            'Significa que el teclado no está conectado'
+        ],
+        answer: 0,
+        explanation: 'Los 4 LEDs EZ-Debug siguen el orden: CPU -> DRAM -> VGA -> BOOT. Si se queda encendido en BOOT, el hardware base funciona y solo falta instalar el SO o elegir la unidad de arranque.'
+    },
+
+    // --- PREGUNTAS EXTRA PARA MODO SUPERVIVENCIA ("STRESS TEST") ---
+    {
+        id: 'ex_1', mission: 0, category: 'BIOS & UEFI',
+        q: '¿Cuál es el tamaño máximo de partición arrancable que soporta el esquema tradicional MBR (Master Boot Record)?',
+        options: ['2.2 TB (2 TiB)', '128 GB', '16 TB', '9.4 ZB'],
+        answer: 0,
+        explanation: 'MBR usa entradas de 32 bits para sectores de 512 bytes (2^32 × 512 bytes = 2.199 TB).'
+    },
+    {
+        id: 'ex_2', mission: 0, category: 'BIOS & UEFI',
+        q: '¿Qué tipo de contraseña en la BIOS/UEFI impide acceder al menú de configuración pero permite que el equipo arranque el sistema operativo con normalidad?',
+        options: ['Supervisor / Administrator Password', 'User / Power-On Password', 'Hard Drive / NVMe Password', 'BitLocker PIN'],
+        answer: 0,
+        explanation: 'La contraseña de Administrador/Supervisor protege los ajustes de la UEFI contra cambios no autorizados, mientras que la User/Power-On Password bloquea incluso el arranque del PC.'
+    },
+    {
+        id: 'ex_3', mission: 0, category: 'Microprocesador',
+        q: '¿Qué componente dentro del núcleo se especializa en cálculos decimales complejos para gráficos, física y simulaciones científicas?',
+        options: ['FPU (Unidad de Coma Flotante)', 'RTC (Reloj en Tiempo Real)', 'CMOS RAM', '南 Bridge'],
+        answer: 0,
+        explanation: 'La FPU (Floating Point Unit) ejecuta operaciones matemáticas con números en coma flotante a alta velocidad.'
+    },
+    {
+        id: 'ex_4', mission: 0, category: 'Microprocesador',
+        q: '¿Qué registro especial de la CPU almacena la dirección de memoria de la SIGUIENTE instrucción que va a ser ejecutada?',
+        options: ['Contador de Programa (PC / IP)', 'Registro de Estado (Flags)', 'Acumulador (ACC)', 'Registro de Datos de Memoria (MDR)'],
+        answer: 0,
+        explanation: 'El Contador de Programa (Program Counter o Instruction Pointer) apunta siempre a la dirección de la próxima instrucción a captar.'
+    },
+    {
+        id: 'ex_5', mission: 0, category: 'Microprocesador',
+        q: '¿Qué indica el Registro de Estado (Flags / Banderas) después de una operación en la ALU?',
+        options: [
+            'Condiciones resultantes como si el resultado fue cero (Zero Flag), negativo, hubo acarreo (Carry) o desbordamiento (Overflow)',
+            'La temperatura en grados Fahrenheit de la tarjeta gráfica',
+            'El idioma configurado en el teclado',
+            'El número de serie de la placa base'
+        ],
+        answer: 0,
+        explanation: 'Las banderas (flags) permiten a la Unidad de Control tomar decisiones en saltos condicionales (if/else/bucles).'
+    },
+    {
+        id: 'ex_6', mission: 0, category: 'BIOS & UEFI',
+        q: '¿Qué tecnología permite arrancar un ordenador sin disco duro local descargando la imagen del sistema operativo desde un servidor de red?',
+        options: ['PXE Boot (Preboot Execution Environment)', 'Secure Boot', 'XMP 3.0', 'Resizable BAR'],
+        answer: 0,
+        explanation: 'PXE permite el arranque y despliegue masivo de sistemas operativos a través de la tarjeta de red (LAN).'
+    },
+    {
+        id: 'ex_7', mission: 0, category: 'Microprocesador',
+        q: '¿Qué significa la sigla IHS en la parte superior de un microprocesador de escritorio?',
+        options: [
+            'Integrated Heat Spreader (Dispersor Térmico Integrado), cubierta metálica de cobre niquelado que protege el silicio y reparte el calor',
+            'Internal Hardware Socket',
+            'Intelligent Hyper-Threading System',
+            'Input High Speed'
+        ],
+        answer: 0,
+        explanation: 'El IHS protege el frágil dado (die) de silicio frente a la presión del disipador y aumenta la superficie de contacto térmico.'
+    },
+    {
+        id: 'ex_8', mission: 0, category: 'Microprocesador',
+        q: '¿Qué mejora aporta la tecnología Resizable BAR (o AMD Smart Access Memory) activable en UEFI?',
+        options: [
+            'Permite que la CPU acceda de forma directa y completa a toda la memoria VRAM de la tarjeta gráfica en lugar de bloques limitados de 256 MB',
+            'Duplica la capacidad del disco SSD NVMe',
+            'Reduce el consumo de la fuente de alimentación a 10W',
+            'Permite conectar monitores VGA antiguos sin adaptador'
+        ],
+        answer: 0,
+        explanation: 'Resizable BAR elimina el cuello de botella histórico de 256 MB en el bus PCIe entre CPU y VRAM, mejorando el rendimiento en juegos y renderizado.'
+    },
+    {
+        id: 'ex_9', mission: 0, category: 'BIOS & UEFI',
+        q: '¿Qué función cumple "Wake-on-LAN" (WoL) en la configuración de energía (APM) de la UEFI?',
+        options: [
+            'Permite encender el ordenador de forma remota enviando un paquete mágico ("Magic Packet") a través de la tarjeta de red Ethernet',
+            'Desconecta el cable de red cuando el usuario se va a dormir',
+            'Aumenta la velocidad de descarga de fibra óptica',
+            'Sincroniza la hora de la BIOS con el teléfono móvil por Bluetooth'
+        ],
+        answer: 0,
+        explanation: 'Wake-on-LAN mantiene alimentada mínimamente la interfaz Ethernet cuando el PC está apagado (estado S5) para despertarlo remotamente.'
+    },
+    {
+        id: 'ex_10', mission: 0, category: 'Microprocesador',
+        q: '¿Qué diferencia a una memoria caché inclusiva frente a una exclusiva?',
+        options: [
+            'En la inclusiva, los datos de L1/L2 también están duplicados en L3; en la exclusiva, L3 almacena datos distintos (por ejemplo, expulsados de L2) maximizando la capacidad útil total',
+            'La inclusiva solo funciona con procesadores de 32 bits',
+            'La exclusiva requiere pagar una licencia mensual',
+            'La inclusiva está fuera del procesador y la exclusiva dentro'
+        ],
+        answer: 0,
+        explanation: 'AMD Zen suele usar diseños tipo víctima/exclusiva en L3 para no duplicar datos de L2, mientras otros diseños usan cachés inclusivas para simplificar la coherencia multinúcleo.'
+    },
+    {
+        id: 'ex_11', mission: 0, category: 'Diagnóstico Técnico',
+        q: '¿Qué ocurre si instalas demasiada pasta térmica conductora de electricidad (como metal líquido) y rebosa sobre los condensadores SMD alrededor del dado?',
+        options: [
+            'Puede provocar un cortocircuito grave y dañar permanentemente el procesador o la placa base',
+            'El procesador funcionará al doble de frecuencia',
+            'La memoria RAM aumentará su latencia',
+            'No ocurre nada porque los SMD son impermeables'
+        ],
+        answer: 0,
+        explanation: 'Las pastas cerámicas/silicona estándar no son conductoras, pero el metal líquido (galio/indio) sí conduce electricidad y requiere aislamiento cuidadoso.'
+    },
+    {
+        id: 'ex_12', mission: 0, category: 'BIOS & UEFI',
+        q: '¿Qué parámetro de la UEFI determina qué ocurre automáticamente con el ordenador tras un corte de luz cuando vuelve el suministro eléctrico (AC Power Loss)?',
+        options: [
+            'Restore on AC/Power Loss (Power Off, Power On, Last State)',
+            'Secure Boot Key Management',
+            'CPU Load-Line Calibration',
+            'Spread Spectrum'
+        ],
+        answer: 0,
+        explanation: 'En servidores, TPV o aulas de informática suele configurarse en "Power On" o "Last State" para que los equipos arranquen solos tras un apagón.'
+    }
+];
+
+/**
+ * ============================================================================
+ * 4. DEFINICIÓN DE LAS 6 MISIONES DEL MODO HISTORIA
+ * ============================================================================
+ */
+const MISSIONS = [
+    {
+        id: 1,
+        title: 'El Despertar de la Placa',
+        subtitle: 'POST, Códigos de Pitidos, ROM/CMOS y Pila CR2032',
+        icon: 'fa-power-off',
+        color: 'cyan',
+        briefing: 'Un cliente trae una torre recién ensamblada que emite pitidos extraños y otra que pierde la hora cada mañana. Domina el proceso de arranque inicial, la memoria CMOS y el reset de fábrica.',
+        xpReward: 120
+    },
+    {
+        id: 2,
+        title: 'Legacy BIOS vs UEFI',
+        subtitle: 'MBR vs GPT, Límite 2.2 TB, Secure Boot y CSM',
+        icon: 'fa-shield-halved',
+        color: 'purple',
+        briefing: 'Actualizamos el parque informático a sistemas modernos de 64 bits con discos de gran capacidad. Aprende las diferencias clave entre Legacy BIOS y UEFI, particiones ESP y arranque seguro.',
+        xpReward: 140
+    },
+    {
+        id: 3,
+        title: 'Anatomía del Silicio',
+        subtitle: 'ALU, Unidad de Control, Registros, Buses y Caché L1/L2/L3',
+        icon: 'fa-microchip',
+        color: 'emerald',
+        briefing: 'Nos adentramos a escala microscópica dentro del microprocesador. Identifica cómo fluyen las instrucciones entre registros, ALU, Unidad de Control y la jerarquía de memoria caché.',
+        xpReward: 160
+    },
+    {
+        id: 4,
+        title: 'Rendimiento y Frecuencias',
+        subtitle: 'BCLK, Multiplicador, IPC, Núcleos/Hilos, TDP y Litografía',
+        icon: 'fa-gauge-high',
+        color: 'amber',
+        briefing: '¿Por qué un procesador de 4.0 GHz puede superar a otro de 4.5 GHz? Analiza el IPC, el cálculo de frecuencias, SMT/Hyper-Threading, VRM y perfiles de memoria XMP/EXPO.',
+        xpReward: 180
+    },
+    {
+        id: 5,
+        title: 'Sockets y Refrigeración',
+        subtitle: 'LGA, PGA, BGA, Pasta Térmica, Heatpipes y Thermal Throttling',
+        icon: 'fa-fan',
+        color: 'cyan',
+        briefing: 'Un mal montaje térmico puede arruinar el mejor silicio. Domina los tipos de encapsulado, el montaje en zócalos ZIF y la disipación térmica por aire y líquida.',
+        xpReward: 200
+    },
+    {
+        id: 6,
+        title: 'Diagnóstico Maestro',
+        subtitle: 'Casos Reales Integrados en el Banco de Pruebas',
+        icon: 'fa-stethoscope',
+        color: 'rose',
+        briefing: 'Examen final de taller: combina todos tus conocimientos de BIOS, UEFI y microprocesadores para resolver averías complejas de hardware y configuración.',
+        xpReward: 250
+    }
+];
+
+/**
+ * ============================================================================
+ * 5. TICKETS PARA EL SIMULADOR UEFI INTERACTIVO
+ * ============================================================================
+ */
+const UEFI_TICKETS = [
+    {
+        id: 't1',
+        client: 'Aula Informática 2º SMR',
+        title: 'Preparar equipo para instalar Windows 11 desde Pendrive',
+        description: 'El instalador de Windows 11 dice que el equipo no cumple los requisitos. Además, necesitamos que arranque primero desde el USB. Configura los parámetros adecuados y guarda con F10.',
+        goals: [
+            { key: 'bootMode', target: 'UEFI', label: 'Modo de arranque en UEFI nativo (CSM desactivado)' },
+            { key: 'secureBoot', target: true, label: 'Secure Boot activado (Enabled)' },
+            { key: 'tpm', target: true, label: 'TPM 2.0 / fTPM activado (Enabled)' },
+            { key: 'bootFirst', target: 'USB', label: '1ª Prioridad de arranque: USB Flash Drive' }
+        ]
+    },
+    {
+        id: 't2',
+        client: 'Estación de Diseño 3D & Gaming',
+        title: 'Exprimir rendimiento CPU desbloqueada y RAM DDR5',
+        description: 'El cliente ha comprado un procesador serie "K" con refrigeración líquida de 360mm y memorias DDR5-6000, pero van a 4800 MHz y 4.5 GHz. Configura un overclock seguro a 5.2 GHz (BCLK 100 x 52) y activa el perfil XMP.',
+        goals: [
+            { key: 'xmp', target: true, label: 'Perfil XMP / EXPO activado (6000 MT/s)' },
+            { key: 'multiplier', target: 52, label: 'Multiplicador CPU ajustado a x52 (5.2 GHz)' },
+            { key: 'rebar', target: true, label: 'Resizable BAR activado para máximo rendimiento GPU' }
+        ]
+    },
+    {
+        id: 't3',
+        client: 'Laboratorio de Virtualización Linux/Windows',
+        title: 'Habilitar Virtualización por Hardware y Arranque Remoto',
+        description: 'El servidor de prácticas necesita ejecutar máquinas virtuales de 64 bits con aceleración hardware (VT-x / SVM) y poder encenderse remotamente por red en caso de corte eléctrico.',
+        goals: [
+            { key: 'virtualization', target: true, label: 'Virtualización CPU (Intel VT-x / AMD SVM) activada' },
+            { key: 'acLoss', target: 'Power On', label: 'Restore on AC Power Loss en "Power On"' },
+            { key: 'bootFirst', target: 'NVMe', label: '1ª Prioridad de arranque: SSD NVMe Principal' }
+        ]
+    },
+    {
+        id: 't4',
+        client: 'Equipo Antiguo de Contabilidad (Disco MBR)',
+        title: 'Arrancar sistema heredado Windows 7 en disco MBR de 500 GB',
+        description: 'Necesitamos recuperar datos de un disco antiguo con tabla de particiones MBR y un sistema operativo sin firma digital UEFI. Habilita la retrocompatibilidad Legacy.',
+        goals: [
+            { key: 'bootMode', target: 'Legacy/CSM', label: 'Modo CSM (Compatibility Support Module) activado' },
+            { key: 'secureBoot', target: false, label: 'Secure Boot desactivado (Disabled)' },
+            { key: 'bootFirst', target: 'SATA', label: '1ª Prioridad de arranque: Disco Duro SATA' }
+        ]
+    }
+];
+
+/**
+ * ============================================================================
+ * 6. COMPONENTES PARA MINIJUEGO 2: CONSTRUCTOR DE ARQUITECTURA CPU
+ * ============================================================================
+ */
+const CPU_BLOCKS = [
+    {
+        id: 'cu',
+        name: 'Unidad de Control (UC)',
+        badge: 'Orquestador',
+        color: 'cyan',
+        description: 'Capta instrucciones de memoria, las decodifica y envía señales para coordinar todo el procesador.',
+        zoneLabel: 'Bloque de Decodificación y Control'
+    },
+    {
+        id: 'alu',
+        name: 'Unidad Aritmético-Lógica (ALU)',
+        badge: 'Cálculo',
+        color: 'purple',
+        description: 'Ejecuta sumas, restas, desplazamientos de bits y operaciones lógicas (AND, OR, NOT, XOR).',
+        zoneLabel: 'Motor de Ejecución Entera'
+    },
+    {
+        id: 'registers',
+        name: 'Registros Internos (PC, ACC, IR)',
+        badge: 'Latencia ~0.3 ns',
+        color: 'amber',
+        description: 'Celdas de memoria ultrarrápida dentro del propio núcleo que guardan operandos e instrucciones inmediatas.',
+        zoneLabel: 'Cúspide de Jerarquía de Memoria'
+    },
+    {
+        id: 'l1',
+        name: 'Memoria Caché L1 (Datos + Instr.)',
+        badge: 'Privada / ~1 ns',
+        color: 'emerald',
+        description: 'Caché de primer nivel privada de cada núcleo, dividida en L1d y L1i, con la menor latencia tras los registros.',
+        zoneLabel: 'Caché Primaria por Núcleo'
+    },
+    {
+        id: 'l3',
+        name: 'Memoria Caché L3 Compartida',
+        badge: '32 MB - 96 MB',
+        color: 'cyan',
+        description: 'Caché de gran capacidad compartida entre todos los núcleos para reducir accesos lentos a la RAM.',
+        zoneLabel: 'Anillo Compartido Multinúcleo'
+    },
+    {
+        id: 'imc',
+        name: 'Controlador de Memoria (IMC)',
+        badge: 'Dual Channel DDR5',
+        color: 'rose',
+        description: 'Gestiona la comunicación directa entre los núcleos de la CPU y los módulos de memoria RAM DDR4/DDR5.',
+        zoneLabel: 'Interfaz Externa hacia RAM'
+    }
+];
+
+/**
+ * ============================================================================
+ * 7. MANUAL TÉCNICO / GLOSARIO INTERACTIVO
+ * ============================================================================
+ */
+const MANUAL_SECTIONS = [
+    {
+        title: '1. Proceso de Arranque, BIOS y CMOS',
+        tag: 'UD3.3',
+        color: 'cyan',
+        items: [
+            { term: 'BIOS (Basic Input/Output System)', def: 'Firmware grabado en memoria Flash/EEPROM de la placa base. Inicia el hardware y busca el gestor de arranque.' },
+            { term: 'POST (Power-On Self-Test)', def: 'Autocomprobación inicial de CPU, RAM y GPU. Los errores sin vídeo se notifican mediante pitidos (Beep Codes) o LEDs EZ-Debug.' },
+            { term: 'Memoria CMOS y Pila CR2032', def: 'La configuración del usuario y el reloj RTC se guardan en una memoria volátil alimentada por una pila botón de 3V (CR2032).' },
+            { term: 'Clear CMOS', def: 'Procedimiento para resetear los valores de BIOS a fábrica mediante jumper, botón trasero o retirando la pila sin corriente.' }
+        ]
+    },
+    {
+        title: '2. Legacy BIOS vs UEFI',
+        tag: 'UD3.3',
+        color: 'purple',
+        items: [
+            { term: 'Arquitectura y Modos', def: 'Legacy opera en modo real de 16 bits (límite 1 MB, solo teclado). UEFI opera en 32/64 bits con interfaz gráfica, ratón y red.' },
+            { term: 'MBR vs GPT', def: 'Legacy usa MBR (máximo 2.2 TB y 4 particiones primarias). UEFI usa GPT (hasta 9.4 ZB, 128 particiones y partición ESP en FAT32).' },
+            { term: 'Secure Boot & TPM 2.0', def: 'Secure Boot valida firmas digitales del bootloader contra malware. TPM 2.0 (fTPM/PTT) gestiona claves criptográficas (obligatorio en Windows 11).' },
+            { term: 'CSM (Compatibility Support Module)', def: 'Módulo de compatibilidad dentro de UEFI para emular Legacy BIOS y arrancar discos MBR antiguos.' }
+        ]
+    },
+    {
+        title: '3. Arquitectura Interna del Microprocesador',
+        tag: 'UD3.4',
+        color: 'emerald',
+        items: [
+            { term: 'Unidad de Control (UC)', def: 'Dirige el ciclo Fetch-Decode-Execute y envía señales de control al resto de bloques.' },
+            { term: 'ALU y FPU', def: 'ALU realiza cálculos enteros y lógicos; FPU realiza operaciones matemáticas en coma flotante (decimales).' },
+            { term: 'Registros y Jerarquía Caché', def: 'Velocidad descendente: Registros > Caché L1 (privada) > Caché L2 (privada) > Caché L3 (compartida) > RAM > SSD.' },
+            { term: 'Buses del Sistema', def: 'Bus de Datos (bidireccional), Bus de Direcciones (unidireccional desde CPU, marca capacidad RAM) y Bus de Control.' }
+        ]
+    },
+    {
+        title: '4. Frecuencias, Sockets y Refrigeración',
+        tag: 'UD3.4',
+        color: 'amber',
+        items: [
+            { term: 'Frecuencia e IPC', def: 'Frecuencia = BCLK (ej. 100 MHz) × Multiplicador. El rendimiento real depende de Frecuencia × IPC (Instrucciones Por Ciclo).' },
+            { term: 'Núcleos vs Hilos (SMT / Hyper-Threading)', def: 'Los núcleos son unidades físicas; los hilos permiten ejecutar 2 subprocesos simultáneos por núcleo aprovechando tiempos muertos.' },
+            { term: 'Encapsulados PGA, LGA y BGA', def: 'PGA: pines en la CPU (AM4). LGA: pines en el socket de la placa (LGA1700, AM5). BGA: soldado directamente a la placa (portátiles).' },
+            { term: 'TDP y Thermal Throttling', def: 'TDP es la potencia térmica a disipar (W). Si la CPU alcanza su temperatura límite (TjMax), reduce frecuencia/voltaje (Thermal Throttling).' }
+        ]
+    }
+];
+
+/**
+ * ============================================================================
+ * 8. LOGROS DESBLOQUEABLES
+ * ============================================================================
+ */
+const ACHIEVEMENTS = [
+    { id: 'first_blood', title: 'Primer Post Exitoso', desc: 'Completa tu primera pregunta correctamente.', icon: 'fa-bolt', color: 'cyan' },
+    { id: 'mission_1', title: 'Despertador de Placas', desc: 'Supera la Misión 1 del Taller.', icon: 'fa-power-off', color: 'cyan' },
+    { id: 'uefi_master', title: 'Arquitecto UEFI', desc: 'Resuelve un ticket en el Simulador UEFI.', icon: 'fa-shield-halved', color: 'purple' },
+    { id: 'cpu_architect', title: 'Ingeniero de Silicio', desc: 'Completa el Constructor de Arquitectura CPU sin fallos.', icon: 'fa-microchip', color: 'emerald' },
+    { id: 'combo_5', title: 'Overclock Estable x5', desc: 'Alcanza un combo de 5 aciertos seguidos en Stress Test.', icon: 'fa-fire', color: 'amber' },
+    { id: 'story_complete', title: 'Maestro de Taller 1CFMC', desc: 'Completa las 6 misiones del Modo Historia.', icon: 'fa-crown', color: 'amber' }
+];
+
+/**
+ * ============================================================================
+ * 9. GESTOR PRINCIPAL DE ESTADO Y LÓGICA DEL JUEGO
+ * ============================================================================
+ */
+const app = {
+    state: {
+        xp: 0,
+        level: 1,
+        completedMissions: [],
+        highScore: 0,
+        achievements: [],
+        wrongQuestionIds: [],
+        uefiTicketsSolved: []
+    },
+
+    currentView: 'hub',
+    quizSession: null,
+    uefiSession: null,
+    cpuBuilderSession: null,
+    stressTimer: null,
+
+    init() {
+        this.loadState();
+        this.updateHUD();
+        this.navigate('hub');
+    },
+
+    loadState() {
+        try {
+            const saved = localStorage.getItem('silicon_bench_save_v1');
+            if (saved) {
+                this.state = { ...this.state, ...JSON.parse(saved) };
+            }
+        } catch (e) {
+            console.warn('No se pudo cargar localStorage:', e);
+        }
+    },
+
+    saveState() {
+        try {
+            localStorage.setItem('silicon_bench_save_v1', JSON.stringify(this.state));
+        } catch (e) {
+            console.warn('No se pudo guardar localStorage:', e);
+        }
+        this.updateHUD();
+    },
+
+    addXP(amount) {
+        this.state.xp += amount;
+        const newLevel = Math.floor(this.state.xp / 150) + 1;
+        if (newLevel > this.state.level) {
+            this.state.level = newLevel;
+            audio.playLevelUp();
+            this.showToast(`¡SUBIDA DE NIVEL! Ahora eres Nivel ${newLevel} (${this.getRankName(newLevel)})`, 'purple');
+        }
+        this.saveState();
+    },
+
+    getRankName(lvl) {
+        if (lvl <= 2) return 'Aprendiz Montador';
+        if (lvl <= 4) return 'Técnico Junior';
+        if (lvl <= 6) return 'Especialista Hardware';
+        if (lvl <= 9) return 'Ingeniero de Silicio';
+        return 'Maestro del Taller';
+    },
+
+    unlockAchievement(id) {
+        if (this.state.achievements.includes(id)) return;
+        const ach = ACHIEVEMENTS.find(a => a.id === id);
+        if (!ach) return;
+        this.state.achievements.push(id);
+        this.saveState();
+        audio.playLevelUp();
+        this.showToast(`🏆 Logro desbloqueado: ${ach.title}`, 'amber');
+    },
+
+    recordWrongQuestion(qId) {
+        if (!this.state.wrongQuestionIds.includes(qId)) {
+            this.state.wrongQuestionIds.push(qId);
+            this.saveState();
+        }
+    },
+
+    clearWrongQuestion(qId) {
+        this.state.wrongQuestionIds = this.state.wrongQuestionIds.filter(id => id !== qId);
+        this.saveState();
+    },
+
+    updateHUD() {
+        const lvl = this.state.level;
+        const currentLevelXP = this.state.xp % 150;
+        const pct = Math.min(100, Math.round((currentLevelXP / 150) * 100));
+
+        document.getElementById('hud-level').textContent = `Nv.${lvl}`;
+        document.getElementById('hud-rank').textContent = this.getRankName(lvl);
+        document.getElementById('hud-xp-text').textContent = `${currentLevelXP}/150 XP`;
+        document.getElementById('hud-xp-bar').style.width = `${pct}%`;
+        document.getElementById('hud-highscore').textContent = this.state.highScore;
+    },
+
+    showToast(msg, color = 'cyan') {
+        const container = document.getElementById('toast-container');
+        const colors = {
+            cyan: 'border-cyan-400/60 bg-slate-900/95 text-cyan-200',
+            purple: 'border-purple-400/60 bg-slate-900/95 text-purple-200',
+            emerald: 'border-emerald-400/60 bg-slate-900/95 text-emerald-200',
+            amber: 'border-amber-400/60 bg-slate-900/95 text-amber-200',
+            rose: 'border-rose-400/60 bg-slate-900/95 text-rose-200'
+        };
+        const toast = document.createElement('div');
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs sm:text-sm font-medium flex items-center gap-2.5 transition-all duration-300 transform translate-x-0 ${colors[color] || colors.cyan}`;
+        toast.innerHTML = `<i class="fa-solid fa-circle-info"></i><span>${msg}</span>`;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+            toast.style.opacity = '0';
+            toast.style.transform = 'translateX(20px)';
+            setTimeout(() => toast.remove(), 300);
+        }, 3400);
+    },
+
+    confirmResetModal() {
+        audio.playClick();
+        const modal = document.getElementById('custom-modal');
+        document.getElementById('modal-title').textContent = '¿Reiniciar todo el progreso?';
+        document.getElementById('modal-body').textContent = 'Se borrarán tus niveles, misiones completadas, logros y récords guardados en este navegador.';
+        document.getElementById('modal-actions').innerHTML = `
+            <button onclick="app.closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-sm font-medium transition">Cancelar</button>
+            <button onclick="app.executeReset()" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-sm font-bold transition">Sí, borrar todo</button>
+        `;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    },
+
+    closeModal() {
+        const modal = document.getElementById('custom-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    },
+
+    executeReset() {
+        localStorage.removeItem('silicon_bench_save_v1');
+        this.state = {
+            xp: 0, level: 1, completedMissions: [], highScore: 0,
+            achievements: [], wrongQuestionIds: [], uefiTicketsSolved: []
+        };
+        this.saveState();
+        this.closeModal();
+        this.showToast('Progreso reiniciado correctamente.', 'cyan');
+        this.navigate('hub');
+    },
+
+    clearTimers() {
+        if (this.stressTimer) {
+            clearInterval(this.stressTimer);
+            this.stressTimer = null;
+        }
+    },
+
+    navigate(view, param = null) {
+        this.clearTimers();
+        audio.playClick();
+        this.currentView = view;
+        const root = document.getElementById('app-root');
+
+        switch (view) {
+            case 'hub':
+                this.renderHub(root);
+                break;
+            case 'story':
+                this.renderStoryMap(root);
+                break;
+            case 'mission':
+                this.startMissionQuiz(param);
+                break;
+            case 'uefi':
+                this.startUefiSimulator(root);
+                break;
+            case 'cpu-builder':
+                this.startCpuBuilder(root);
+                break;
+            case 'stress':
+                this.startStressTest();
+                break;
+            case 'mistakes':
+                this.startMistakesReview();
+                break;
+            case 'manual':
+                this.renderManual(root);
+                break;
+            case 'achievements':
+                this.renderAchievements(root);
+                break;
+        }
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    },
+
+    /**
+     * ========================================================================
+     * VISTA 1: HUB PRINCIPAL (MENÚ DEL TALLER)
+     * ========================================================================
+     */
+    renderHub(root) {
+        const missionsDone = this.state.completedMissions.length;
+        const totalMissions = MISSIONS.length;
+        const wrongCount = this.state.wrongQuestionIds.length;
+
+        root.innerHTML = `
+            <div class="space-y-8">
+                <!-- Hero Banner -->
+                <div class="glass-panel rounded-3xl p-6 sm:p-8 relative overflow-hidden border border-cyan-500/25">
+                    <div class="absolute -right-12 -top-12 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <div class="absolute -left-12 -bottom-12 w-64 h-64 bg-purple-600/10 rounded-full blur-3xl pointer-events-none"></div>
+                    
+                    <div class="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 relative z-10">
+                        <div class="max-w-2xl">
+                            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-400/30 text-cyan-300 text-xs font-mono-tech mb-3">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+                                BANCO DE PRUEBAS ACTIVO &bull; ${QUESTION_BANK.length} PREGUNTAS TÉCNICAS
+                            </div>
+                            <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight mb-3">
+                                Domina la <span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-purple-400">BIOS, UEFI y el Microprocesador</span>
+                            </h2>
+                            <p class="text-slate-300 text-sm sm:text-base leading-relaxed">
+                                Entrena como técnico de sistemas en 1CFMC. Completa misiones de reparación, configura una UEFI real interactiva, ensambla la arquitectura interna del silicio y bate récords en el modo Stress Test.
+                            </p>
+                        </div>
+
+                        <!-- Quick Stats Card -->
+                        <div class="grid grid-cols-3 gap-3 w-full lg:w-auto shrink-0">
+                            <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 text-center">
+                                <div class="text-2xl font-extrabold text-cyan-400 font-mono-tech">${missionsDone}/${totalMissions}</div>
+                                <div class="text-[11px] text-slate-400 mt-1">Misiones</div>
+                            </div>
+                            <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 text-center">
+                                <div class="text-2xl font-extrabold text-purple-400 font-mono-tech">${this.state.achievements.length}/${ACHIEVEMENTS.length}</div>
+                                <div class="text-[11px] text-slate-400 mt-1">Logros</div>
+                            </div>
+                            <div class="bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 text-center">
+                                <div class="text-2xl font-extrabold text-amber-400 font-mono-tech">${this.state.xp}</div>
+                                <div class="text-[11px] text-slate-400 mt-1">XP Total</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Grid de Modos de Juego -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+                    
+                    <!-- 1. Modo Historia -->
+                    <div onclick="app.navigate('story')" class="glass-panel glass-card-hover rounded-2xl p-6 cursor-pointer flex flex-col justify-between border-t-4 border-t-cyan-400">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400 text-2xl">
+                                    <i class="fa-solid fa-screwdriver-wrench"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/20">
+                                    ${missionsDone}/${totalMissions} Completadas
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">1. Taller de Reparación (Historia)</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                6 misiones progresivas: desde el POST y la pila CR2032 hasta UEFI, arquitectura interna de CPU, frecuencias, sockets y diagnóstico maestro.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-cyan-400 font-semibold text-sm">
+                            <span>Entrar a las Misiones</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- 2. Simulador UEFI -->
+                    <div onclick="app.navigate('uefi')" class="glass-panel glass-card-hover rounded-2xl p-6 cursor-pointer flex flex-col justify-between border-t-4 border-t-purple-500">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-purple-500/15 border border-purple-400/30 flex items-center justify-center text-purple-400 text-2xl">
+                                    <i class="fa-solid fa-desktop"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20">
+                                    Práctica Interactiva
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">2. Simulador UEFI BIOS</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                Recibe tickets reales de clientes y configura una interfaz UEFI virtual: Secure Boot, TPM 2.0, CSM, Boot Priority, XMP y Multiplicador CPU.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-purple-400 font-semibold text-sm">
+                            <span>Arrancar UEFI Virtual</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- 3. Constructor de Arquitectura CPU -->
+                    <div onclick="app.navigate('cpu-builder')" class="glass-panel glass-card-hover rounded-2xl p-6 cursor-pointer flex flex-col justify-between border-t-4 border-t-emerald-400">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-emerald-500/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400 text-2xl">
+                                    <i class="fa-solid fa-puzzle-piece"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                    Esquema del Die
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">3. Constructor de CPU & Silicio</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                Ensambla el diagrama interno de un microprocesador colocando ALU, Unidad de Control, Registros, Caché L1/L3 y Controlador de Memoria en su zona.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-emerald-400 font-semibold text-sm">
+                            <span>Ensamblar Procesador</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- 4. Modo Supervivencia Stress Test -->
+                    <div onclick="app.navigate('stress')" class="glass-panel glass-card-hover rounded-2xl p-6 cursor-pointer flex flex-col justify-between border-t-4 border-t-amber-400">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-400 text-2xl">
+                                    <i class="fa-solid fa-fire-flame-curved"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                    Récord: ${this.state.highScore} pts
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">4. Stress Test Infinito</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                Desafío contrarreloj con combos x2/x3/x5 y comodines (50/50, Congelar Tiempo, Pista Técnica) con todas las preguntas mezcladas.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-amber-400 font-semibold text-sm">
+                            <span>Iniciar Prueba de Estrés</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- 5. Manual Técnico / Chuleta -->
+                    <div onclick="app.navigate('manual')" class="glass-panel glass-card-hover rounded-2xl p-6 cursor-pointer flex flex-col justify-between border-t-4 border-t-sky-400">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 text-2xl">
+                                    <i class="fa-solid fa-book-open"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-sky-500/10 text-sky-300 border border-sky-500/20">
+                                    Apuntes Rápidos
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">5. Manual Técnico & Esquemas</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                Consulta los conceptos clave resumidos de UD3.3 (BIOS/UEFI) y UD3.4 (Microprocesador) con buscador instantáneo antes de examinarte.
+                            </p>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-slate-800 text-sky-400 font-semibold text-sm">
+                            <span>Abrir Manual</span>
+                            <i class="fa-solid fa-arrow-right"></i>
+                        </div>
+                    </div>
+
+                    <!-- 6. Repaso de Fallos & Logros -->
+                    <div class="glass-panel rounded-2xl p-6 flex flex-col justify-between border-t-4 border-t-rose-500">
+                        <div>
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-400 text-2xl">
+                                    <i class="fa-solid fa-award"></i>
+                                </div>
+                                <span class="text-xs font-mono-tech px-2.5 py-1 rounded-lg bg-rose-500/10 text-rose-300 border border-rose-500/20">
+                                    ${wrongCount} Fallos pendientes
+                                </span>
+                            </div>
+                            <h3 class="text-xl font-bold text-white mb-2">6. Diagnóstico de Errores y Logros</h3>
+                            <p class="text-sm text-slate-400 leading-relaxed mb-4">
+                                Revisa las preguntas que hayas fallado anteriormente hasta dominarlas al 100% y consulta tus medallas desbloqueadas.
+                            </p>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2 pt-3 border-t border-slate-800">
+                            <button onclick="app.navigate('mistakes')" class="px-3 py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-200 text-xs font-bold transition">
+                                Repasar Fallos (${wrongCount})
+                            </button>
+                            <button onclick="app.navigate('achievements')" class="px-3 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 text-xs font-bold transition">
+                                Ver Logros (${this.state.achievements.length})
+                            </button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * ========================================================================
+     * VISTA 2: MAPA DE MISIONES (MODO HISTORIA)
+     * ========================================================================
+     */
+    renderStoryMap(root) {
+        const cards = MISSIONS.map(m => {
+            const isDone = this.state.completedMissions.includes(m.id);
+            const borderColors = {
+                cyan: 'border-cyan-500/40',
+                purple: 'border-purple-500/40',
+                emerald: 'border-emerald-500/40',
+                amber: 'border-amber-500/40',
+                rose: 'border-rose-500/40'
+            };
+            const iconBg = {
+                cyan: 'bg-cyan-500/15 text-cyan-400',
+                purple: 'bg-purple-500/15 text-purple-400',
+                emerald: 'bg-emerald-500/15 text-emerald-400',
+                amber: 'bg-amber-500/15 text-amber-400',
+                rose: 'bg-rose-500/15 text-rose-400'
+            };
+
+            return `
+                <div class="glass-panel glass-card-hover rounded-2xl p-6 border ${borderColors[m.color]} flex flex-col justify-between relative">
+                    ${isDone ? `<div class="absolute top-4 right-4 px-2.5 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-xs font-bold flex items-center gap-1"><i class="fa-solid fa-check"></i> Completada</div>` : ''}
+                    <div>
+                        <div class="flex items-center gap-3 mb-4">
+                            <div class="w-12 h-12 rounded-2xl ${iconBg[m.color]} flex items-center justify-center text-xl font-bold">
+                                <i class="fa-solid ${m.icon}"></i>
+                            </div>
+                            <div>
+                                <span class="text-xs font-mono-tech uppercase text-slate-400">Misión 0${m.id}</span>
+                                <h3 class="text-lg font-bold text-white">${m.title}</h3>
+                            </div>
+                        </div>
+                        <p class="text-xs font-mono-tech text-cyan-300/90 mb-2">${m.subtitle}</p>
+                        <p class="text-sm text-slate-400 leading-relaxed mb-5">${m.briefing}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-4 border-t border-slate-800">
+                        <span class="text-xs font-mono-tech text-amber-400 font-bold">+${m.xpReward} XP</span>
+                        <button onclick="app.navigate('mission', ${m.id})" class="px-4 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm transition shadow-lg">
+                            ${isDone ? 'Rejugar Misión' : 'Iniciar Misión'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        root.innerHTML = `
+            <div class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <button onclick="app.navigate('hub')" class="text-xs text-cyan-400 hover:underline mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-left"></i> Volver al Taller Principal
+                        </button>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Taller de Reparación: Campaña 1CFMC</h2>
+                    </div>
+                    <div class="text-sm text-slate-400 font-mono-tech">
+                        Progreso: <span class="text-cyan-400 font-bold">${this.state.completedMissions.length} / ${MISSIONS.length}</span> Misiones
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    ${cards}
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * ========================================================================
+     * MOTOR DE PREGUNTAS (PARA MISIONES, STRESS TEST Y REPASO DE FALLOS)
+     * ========================================================================
+     */
+    shuffleArray(arr) {
+        const copy = [...arr];
+        for (let i = copy.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [copy[i], copy[j]] = [copy[j], copy[i]];
+        }
+        return copy;
+    },
+
+    prepareQuestion(qObj) {
+        const indexedOptions = qObj.options.map((text, idx) => ({
+            text,
+            isCorrect: idx === qObj.answer
+        }));
+        return {
+            ...qObj,
+            shuffledOptions: this.shuffleArray(indexedOptions)
+        };
+    },
+
+    startMissionQuiz(missionId) {
+        const mission = MISSIONS.find(m => m.id === missionId);
+        const questions = this.shuffleArray(QUESTION_BANK.filter(q => q.mission === missionId)).map(q => this.prepareQuestion(q));
+
+        this.quizSession = {
+            mode: 'mission',
+            mission,
+            questions,
+            currentIndex: 0,
+            correctCount: 0,
+            answered: false
+        };
+        this.renderQuizQuestion();
+    },
+
+    startMistakesReview() {
+        const wrongQs = QUESTION_BANK.filter(q => this.state.wrongQuestionIds.includes(q.id));
+        if (wrongQs.length === 0) {
+            this.showToast('¡Genial! No tienes preguntas falladas pendientes de repaso.', 'emerald');
+            return;
+        }
+        const questions = this.shuffleArray(wrongQs).map(q => this.prepareQuestion(q));
+        this.quizSession = {
+            mode: 'mistakes',
+            title: 'Repaso de Preguntas Falladas',
+            questions,
+            currentIndex: 0,
+            correctCount: 0,
+            answered: false
+        };
+        this.renderQuizQuestion();
+    },
+
+    startStressTest() {
+        const questions = this.shuffleArray(QUESTION_BANK).map(q => this.prepareQuestion(q));
+        this.quizSession = {
+            mode: 'stress',
+            questions,
+            currentIndex: 0,
+            score: 0,
+            combo: 1,
+            maxCombo: 1,
+            lives: 3,
+            timeLeft: 25,
+            timerFrozen: false,
+            lifelines: { fifty: true, freeze: true, hint: true },
+            hintVisible: false,
+            eliminatedIndices: [],
+            answered: false
+        };
+        this.renderQuizQuestion();
+        this.startStressInterval();
+    },
+
+    startStressInterval() {
+        this.clearTimers();
+        this.stressTimer = setInterval(() => {
+            const s = this.quizSession;
+            if (!s || s.mode !== 'stress' || s.answered || s.timerFrozen) return;
+            s.timeLeft -= 1;
+            const timerEl = document.getElementById('stress-timer-val');
+            const barEl = document.getElementById('stress-timer-bar');
+            if (timerEl) timerEl.textContent = `${s.timeLeft}s`;
+            if (barEl) barEl.style.width = `${Math.max(0, (s.timeLeft / 25) * 100)}%`;
+
+            if (s.timeLeft <= 0) {
+                this.handleAnswer(-1); // Timeout
+            }
+        }, 1000);
+    },
+
+    useLifeline(type) {
+        const s = this.quizSession;
+        if (!s || s.mode !== 'stress' || s.answered) return;
+        audio.playClick();
+
+        if (type === 'fifty' && s.lifelines.fifty) {
+            s.lifelines.fifty = false;
+            const q = s.questions[s.currentIndex];
+            const wrongIndices = q.shuffledOptions
+                .map((opt, idx) => (!opt.isCorrect ? idx : -1))
+                .filter(idx => idx !== -1);
+            s.eliminatedIndices = this.shuffleArray(wrongIndices).slice(0, 2);
+            this.renderQuizQuestion();
+        } else if (type === 'freeze' && s.lifelines.freeze) {
+            s.lifelines.freeze = false;
+            s.timerFrozen = true;
+            this.showToast('❄️ Reloj congelado para esta pregunta', 'cyan');
+            this.renderQuizQuestion();
+        } else if (type === 'hint' && s.lifelines.hint) {
+            s.lifelines.hint = false;
+            s.hintVisible = true;
+            this.renderQuizQuestion();
+        }
+    },
+
+    renderQuizQuestion() {
+        const root = document.getElementById('app-root');
+        const s = this.quizSession;
+        const q = s.questions[s.currentIndex];
+        const isStress = s.mode === 'stress';
+
+        const headerBadge = isStress
+            ? `<div class="flex flex-wrap items-center gap-3">
+                <span class="px-3 py-1 rounded-xl bg-amber-500/20 border border-amber-400/40 text-amber-300 font-mono-tech text-xs font-bold">
+                    <i class="fa-solid fa-star"></i> ${s.score} pts
+                </span>
+                <span class="px-3 py-1 rounded-xl bg-purple-500/20 border border-purple-400/40 text-purple-300 font-mono-tech text-xs font-bold">
+                    Combo x${s.combo}
+                </span>
+                <span class="px-3 py-1 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-300 font-mono-tech text-xs font-bold">
+                    ${'❤️'.repeat(s.lives)}${'🖤'.repeat(Math.max(0, 3 - s.lives))}
+                </span>
+               </div>`
+            : `<span class="text-xs font-mono-tech text-cyan-400">
+                Pregunta ${s.currentIndex + 1} de ${s.questions.length}
+               </span>`;
+
+        const titleText = s.mode === 'mission'
+            ? `Misión 0${s.mission.id}: ${s.mission.title}`
+            : s.mode === 'mistakes'
+                ? 'Repaso de Fallos Pendientes'
+                : 'Stress Test Infinito';
+
+        const lifelinesHtml = isStress ? `
+            <div class="flex flex-wrap items-center gap-2 mb-5">
+                <span class="text-xs text-slate-400 mr-1">Comodines:</span>
+                <button onclick="app.useLifeline('fifty')" ${!s.lifelines.fifty || s.answered ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${s.lifelines.fifty ? 'bg-cyan-500/15 border-cyan-400/40 text-cyan-300 hover:bg-cyan-500/25' : 'bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed'}">
+                    50 / 50
+                </button>
+                <button onclick="app.useLifeline('freeze')" ${!s.lifelines.freeze || s.answered ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${s.lifelines.freeze ? 'bg-sky-500/15 border-sky-400/40 text-sky-300 hover:bg-sky-500/25' : 'bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed'}">
+                    <i class="fa-solid fa-snowflake"></i> Congelar Tiempo
+                </button>
+                <button onclick="app.useLifeline('hint')" ${!s.lifelines.hint || s.answered ? 'disabled' : ''} class="px-3 py-1.5 rounded-xl text-xs font-bold border transition ${s.lifelines.hint ? 'bg-amber-500/15 border-amber-400/40 text-amber-300 hover:bg-amber-500/25' : 'bg-slate-900 border-slate-800 text-slate-600 cursor-not-allowed'}">
+                    <i class="fa-solid fa-lightbulb"></i> Pista Técnica
+                </button>
+            </div>
+        ` : '';
+
+        const timerHtml = isStress ? `
+            <div class="mb-5">
+                <div class="flex justify-between text-xs font-mono-tech mb-1">
+                    <span class="${s.timerFrozen ? 'text-sky-400' : 'text-amber-300'}">
+                        ${s.timerFrozen ? '❄️ TIEMPO CONGELADO' : '⏱️ TIEMPO RESTANTE'}
+                    </span>
+                    <span id="stress-timer-val" class="font-bold text-white">${s.timeLeft}s</span>
+                </div>
+                <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                    <div id="stress-timer-bar" class="h-full ${s.timerFrozen ? 'bg-sky-400' : 'bg-gradient-to-r from-amber-400 to-rose-500'} transition-all duration-300" style="width: ${(s.timeLeft / 25) * 100}%"></div>
+                </div>
+            </div>
+        ` : `
+            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mb-6">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-300" style="width: ${((s.currentIndex) / s.questions.length) * 100}%"></div>
+            </div>
+        `;
+
+        const optionsHtml = q.shuffledOptions.map((opt, idx) => {
+            const isEliminated = isStress && s.eliminatedIndices && s.eliminatedIndices.includes(idx);
+            const letters = ['A', 'B', 'C', 'D'];
+            if (isEliminated) {
+                return `
+                    <div class="p-4 rounded-2xl border border-slate-800/60 bg-slate-950/40 text-slate-600 text-sm flex items-center gap-3 line-through opacity-50">
+                        <span class="w-8 h-8 rounded-lg bg-slate-900 flex items-center justify-center font-mono-tech font-bold text-xs">${letters[idx]}</span>
+                        <span>${opt.text}</span>
+                    </div>
+                `;
+            }
+            return `
+                <button id="opt-btn-${idx}" onclick="app.handleAnswer(${idx})" ${s.answered ? 'disabled' : ''} class="w-full text-left p-4 rounded-2xl border border-slate-700/80 bg-slate-900/75 hover:bg-slate-800/90 hover:border-cyan-400/60 text-slate-200 text-sm sm:text-base transition flex items-start gap-3.5 group">
+                    <span class="w-8 h-8 shrink-0 rounded-xl bg-slate-800 group-hover:bg-cyan-500/20 group-hover:text-cyan-300 border border-slate-700 flex items-center justify-center font-mono-tech font-bold text-xs transition mt-0.5">
+                        ${letters[idx]}
+                    </span>
+                    <span class="leading-snug">${opt.text}</span>
+                </button>
+            `;
+        }).join('');
+
+        root.innerHTML = `
+            <div class="max-w-3xl mx-auto">
+                <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                    <button onclick="app.navigate('${s.mode === 'mission' ? 'story' : 'hub'}')" class="text-xs text-slate-400 hover:text-cyan-400 flex items-center gap-1.5 transition">
+                        <i class="fa-solid fa-xmark"></i> Abandonar sesión
+                    </button>
+                    ${headerBadge}
+                </div>
+
+                <div class="glass-panel rounded-3xl p-6 sm:p-8 border border-cyan-500/20">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-mono-tech uppercase tracking-wider text-purple-400 font-bold">${titleText}</span>
+                        <span class="text-xs font-mono-tech px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-300 border border-slate-700">${q.category}</span>
+                    </div>
+
+                    ${timerHtml}
+                    ${lifelinesHtml}
+
+                    ${(isStress && s.hintVisible) ? `
+                        <div class="mb-4 p-3 rounded-xl bg-amber-500/10 border border-amber-400/30 text-amber-200 text-xs">
+                            <i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> <strong>Pista:</strong> ${q.explanation.split('.')[0]}.
+                        </div>
+                    ` : ''}
+
+                    <h3 class="text-lg sm:text-xl font-bold text-white leading-relaxed mb-6">
+                        ${q.q}
+                    </h3>
+
+                    <div class="space-y-3" id="options-container">
+                        ${optionsHtml}
+                    </div>
+
+                    <!-- Feedback Box -->
+                    <div id="answer-feedback" class="hidden mt-6 p-5 rounded-2xl border"></div>
+                </div>
+            </div>
+        `;
+    },
+
+    handleAnswer(selectedIdx) {
+        const s = this.quizSession;
+        if (!s || s.answered) return;
+        s.answered = true;
+
+        const q = s.questions[s.currentIndex];
+        const correctIdx = q.shuffledOptions.findIndex(o => o.isCorrect);
+        const isCorrect = selectedIdx === correctIdx;
+
+        // Style buttons
+        q.shuffledOptions.forEach((opt, idx) => {
+            const btn = document.getElementById(`opt-btn-${idx}`);
+            if (!btn) return;
+            btn.disabled = true;
+            if (idx === correctIdx) {
+                btn.className = 'w-full text-left p-4 rounded-2xl border-2 border-emerald-400 bg-emerald-500/20 text-white text-sm sm:text-base flex items-start gap-3.5 shadow-lg glow-emerald';
+            } else if (idx === selectedIdx && !isCorrect) {
+                btn.className = 'w-full text-left p-4 rounded-2xl border-2 border-rose-500 bg-rose-500/20 text-rose-100 text-sm sm:text-base flex items-start gap-3.5 animate-shake';
+            } else {
+                btn.classList.add('opacity-50');
+            }
+        });
+
+        const fb = document.getElementById('answer-feedback');
+        fb.classList.remove('hidden');
+
+        if (isCorrect) {
+            audio.playSuccess();
+            this.unlockAchievement('first_blood');
+            this.clearWrongQuestion(q.id);
+
+            if (s.mode === 'stress') {
+                const pointsEarned = 100 * s.combo + (s.timeLeft * 4);
+                s.score += pointsEarned;
+                s.combo = Math.min(5, s.combo + 1);
+                if (s.combo >= 5) this.unlockAchievement('combo_5');
+                if (s.score > this.state.highScore) {
+                    this.state.highScore = s.score;
+                    this.saveState();
+                }
+                this.addXP(15);
+            } else {
+                s.correctCount++;
+                this.addXP(20);
+            }
+
+            fb.className = 'mt-6 p-5 rounded-2xl border border-emerald-500/40 bg-emerald-950/40 text-emerald-100';
+            fb.innerHTML = `
+                <div class="flex items-center gap-2 font-bold text-emerald-400 mb-1.5">
+                    <i class="fa-solid fa-circle-check text-lg"></i>
+                    <span>${selectedIdx === -1 ? '¡Tiempo!' : '¡Diagnóstico Correcto!'}</span>
+                </div>
+                <p class="text-sm text-slate-200 leading-relaxed mb-4">${q.explanation}</p>
+                <div class="flex justify-end">
+                    <button onclick="app.nextQuizStep()" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition flex items-center gap-2">
+                        <span>Siguiente</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            `;
+        } else {
+            audio.playError();
+            this.recordWrongQuestion(q.id);
+
+            if (s.mode === 'stress') {
+                s.combo = 1;
+                s.lives -= 1;
+            }
+
+            fb.className = 'mt-6 p-5 rounded-2xl border border-rose-500/40 bg-rose-950/40 text-rose-100';
+            fb.innerHTML = `
+                <div class="flex items-center gap-2 font-bold text-rose-400 mb-1.5">
+                    <i class="fa-solid fa-triangle-exclamation text-lg"></i>
+                    <span>${selectedIdx === -1 ? '¡Se agotó el tiempo!' : 'Fallo de Diagnóstico'}</span>
+                </div>
+                <p class="text-sm text-slate-200 leading-relaxed mb-4">${q.explanation}</p>
+                <div class="flex justify-end">
+                    <button onclick="app.nextQuizStep()" class="px-5 py-2.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white font-bold text-sm transition flex items-center gap-2">
+                        <span>${(s.mode === 'stress' && s.lives <= 0) ? 'Ver Resultados' : 'Continuar'}</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+                </div>
+            `;
+        }
+    },
+
+    nextQuizStep() {
+        audio.playClick();
+        const s = this.quizSession;
+
+        if (s.mode === 'stress') {
+            if (s.lives <= 0) {
+                this.renderQuizSummary();
+                return;
+            }
+            s.currentIndex++;
+            if (s.currentIndex >= s.questions.length) {
+                s.questions = this.shuffleArray(QUESTION_BANK).map(q => this.prepareQuestion(q));
+                s.currentIndex = 0;
+            }
+            s.timeLeft = 25;
+            s.timerFrozen = false;
+            s.hintVisible = false;
+            s.eliminatedIndices = [];
+            s.answered = false;
+            this.renderQuizQuestion();
+            return;
+        }
+
+        s.currentIndex++;
+        if (s.currentIndex < s.questions.length) {
+            s.answered = false;
+            this.renderQuizQuestion();
+        } else {
+            this.renderQuizSummary();
+        }
+    },
+
+    renderQuizSummary() {
+        this.clearTimers();
+        const root = document.getElementById('app-root');
+        const s = this.quizSession;
+
+        if (s.mode === 'stress') {
+            root.innerHTML = `
+                <div class="max-w-xl mx-auto glass-panel rounded-3xl p-8 text-center border border-amber-500/30">
+                    <div class="w-20 h-20 mx-auto rounded-3xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-400 text-4xl mb-5">
+                        <i class="fa-solid fa-fire-flame-curved"></i>
+                    </div>
+                    <h2 class="text-3xl font-extrabold text-white mb-2">Stress Test Finalizado</h2>
+                    <p class="text-slate-400 text-sm mb-6">El sistema alcanzó el límite térmico tras 3 fallos.</p>
+                    
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+                            <div class="text-xs text-slate-400">Puntuación Final</div>
+                            <div class="text-2xl font-extrabold text-amber-400 font-mono-tech mt-1">${s.score}</div>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4">
+                            <div class="text-xs text-slate-400">Récord Histórico</div>
+                            <div class="text-2xl font-extrabold text-cyan-400 font-mono-tech mt-1">${this.state.highScore}</div>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap justify-center gap-3">
+                        <button onclick="app.navigate('stress')" class="px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition">
+                            Reintentar Stress Test
+                        </button>
+                        <button onclick="app.navigate('hub')" class="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition">
+                            Volver al Taller
+                        </button>
+                    </div>
+                </div>
+            `;
+            return;
+        }
+
+        const total = s.questions.length;
+        const pct = Math.round((s.correctCount / total) * 100);
+        const passed = pct >= 70;
+
+        if (s.mode === 'mission' && passed) {
+            if (!this.state.completedMissions.includes(s.mission.id)) {
+                this.state.completedMissions.push(s.mission.id);
+                this.addXP(s.mission.xpReward);
+            }
+            if (s.mission.id === 1) this.unlockAchievement('mission_1');
+            if (this.state.completedMissions.length === MISSIONS.length) {
+                this.unlockAchievement('story_complete');
+            }
+            audio.playLevelUp();
+        }
+
+        root.innerHTML = `
+            <div class="max-w-xl mx-auto glass-panel rounded-3xl p-8 text-center border ${passed ? 'border-emerald-500/40' : 'border-amber-500/40'}">
+                <div class="w-20 h-20 mx-auto rounded-3xl ${passed ? 'bg-emerald-500/20 text-emerald-400 border-emerald-400/40' : 'bg-amber-500/20 text-amber-400 border-amber-400/40'} border flex items-center justify-center text-4xl mb-5">
+                    <i class="fa-solid ${passed ? 'fa-circle-check' : 'fa-rotate-right'}"></i>
+                </div>
+                <h2 class="text-2xl sm:text-3xl font-extrabold text-white mb-2">
+                    ${passed ? '¡Misión Superada!' : 'Repaso Necesario'}
+                </h2>
+                <p class="text-slate-400 text-sm mb-6">
+                    Has acertado <strong class="text-white">${s.correctCount} de ${total}</strong> preguntas (${pct}%).
+                    ${passed ? '¡El equipo ha superado el POST sin errores!' : 'Necesitas al menos un 70% de aciertos para certificar la misión.'}
+                </p>
+
+                <div class="flex flex-wrap justify-center gap-3">
+                    ${s.mode === 'mission' ? `
+                        <button onclick="app.navigate('mission', ${s.mission.id})" class="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition">
+                            Repetir Misión
+                        </button>
+                        <button onclick="app.navigate('story')" class="px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 text-slate-950 font-bold text-sm transition">
+                            Mapa de Misiones
+                        </button>
+                    ` : `
+                        <button onclick="app.navigate('hub')" class="px-6 py-3 rounded-xl bg-cyan-500 text-slate-950 font-bold text-sm transition">
+                            Volver al Taller
+                        </button>
+                    `}
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * ========================================================================
+     * VISTA 3: MINIJUEGO INTERACTIVO 1 - SIMULADOR UEFI BIOS
+     * ========================================================================
+     */
+    startUefiSimulator(root, ticketIndex = 0) {
+        const ticket = UEFI_TICKETS[ticketIndex % UEFI_TICKETS.length];
+        this.uefiSession = {
+            ticketIndex: ticketIndex % UEFI_TICKETS.length,
+            ticket,
+            activeTab: 'Main',
+            bios: {
+                bootMode: 'Legacy/CSM',
+                secureBoot: false,
+                tpm: false,
+                bootFirst: 'SATA',
+                xmp: false,
+                multiplier: 45,
+                rebar: false,
+                virtualization: false,
+                acLoss: 'Power Off'
+            }
+        };
+        // Adjust initial state so user always has work to do
+        if (ticket.id === 't4') {
+            this.uefiSession.bios.bootMode = 'UEFI';
+            this.uefiSession.bios.secureBoot = true;
+            this.uefiSession.bios.bootFirst = 'NVMe';
+        }
+        this.renderUefiScreen(root);
+    },
+
+    setUefiTab(tab) {
+        audio.playClick();
+        this.uefiSession.activeTab = tab;
+        this.renderUefiScreen(document.getElementById('app-root'));
+    },
+
+    toggleUefiSetting(key, value = null) {
+        audio.playClick();
+        const b = this.uefiSession.bios;
+        if (value !== null) {
+            b[key] = value;
+        } else {
+            b[key] = !b[key];
+        }
+        // Logical dependency: Secure Boot requires UEFI mode
+        if (key === 'bootMode' && b.bootMode === 'Legacy/CSM') {
+            b.secureBoot = false;
+        }
+        if (key === 'secureBoot' && b.secureBoot === true && b.bootMode !== 'UEFI') {
+            b.bootMode = 'UEFI';
+            this.showToast('UEFI activado automáticamente (requerido por Secure Boot)', 'cyan');
+        }
+        this.renderUefiScreen(document.getElementById('app-root'));
+    },
+
+    saveAndExitUefi() {
+        const s = this.uefiSession;
+        const b = s.bios;
+        const results = s.ticket.goals.map(g => ({
+            ...g,
+            ok: b[g.key] === g.target
+        }));
+        const allOk = results.every(r => r.ok);
+
+        if (allOk) {
+            audio.playLevelUp();
+            if (!this.state.uefiTicketsSolved.includes(s.ticket.id)) {
+                this.state.uefiTicketsSolved.push(s.ticket.id);
+                this.addXP(80);
+            }
+            this.unlockAchievement('uefi_master');
+            this.showToast('¡F10 Save & Exit! Configuración UEFI verificada con éxito (+80 XP)', 'emerald');
+        } else {
+            audio.playError();
+            const failed = results.filter(r => !r.ok).map(r => r.label).join(' | ');
+            this.showToast(`Faltan ajustes por configurar: ${failed}`, 'rose');
+        }
+    },
+
+    renderUefiScreen(root) {
+        const s = this.uefiSession;
+        const b = s.bios;
+        const tabs = ['Main', 'OC / Tweaker', 'Advanced & Security', 'Boot'];
+
+        let tabContent = '';
+        if (s.activeTab === 'Main') {
+            tabContent = `
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs sm:text-sm font-mono-tech">
+                    <div class="bg-blue-950/60 border border-blue-500/30 p-4 rounded-xl space-y-2">
+                        <div class="text-cyan-300 font-bold border-b border-blue-500/30 pb-1 mb-2">SYSTEM INFORMATION</div>
+                        <div class="flex justify-between"><span class="text-blue-300">BIOS Version:</span><span class="text-white">UEFI v4.20 (Build 2026)</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">Processor:</span><span class="text-white">Intel Core i7-14700K (20C/28T)</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">Target CPU Speed:</span><span class="text-amber-300 font-bold">${(100 * b.multiplier)} MHz (${(b.multiplier / 10).toFixed(1)} GHz)</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">Memory Frequency:</span><span class="text-emerald-300 font-bold">${b.xmp ? 'DDR5-6000 MT/s (XMP)' : 'DDR5-4800 MT/s (JEDEC)'}</span></div>
+                    </div>
+                    <div class="bg-blue-950/60 border border-blue-500/30 p-4 rounded-xl space-y-2">
+                        <div class="text-cyan-300 font-bold border-b border-blue-500/30 pb-1 mb-2">HARDWARE MONITOR</div>
+                        <div class="flex justify-between"><span class="text-blue-300">CPU Temp:</span><span class="text-emerald-400">34.0 °C</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">Motherboard Temp:</span><span class="text-emerald-400">29.5 °C</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">CPU_FAN Speed:</span><span class="text-white">1280 RPM (PWM)</span></div>
+                        <div class="flex justify-between"><span class="text-blue-300">+12V / +5V / CR2032:</span><span class="text-white">12.04V / 5.02V / 3.08V</span></div>
+                    </div>
+                </div>
+            `;
+        } else if (s.activeTab === 'OC / Tweaker') {
+            tabContent = `
+                <div class="space-y-3 font-mono-tech text-xs sm:text-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Extreme Memory Profile (XMP / EXPO)</div>
+                            <div class="text-blue-300 text-xs">Aplica frecuencia y latencias certificadas de la RAM</div>
+                        </div>
+                        <button onclick="app.toggleUefiSetting('xmp')" class="px-4 py-1.5 rounded-lg font-bold ${b.xmp ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-blue-400/30'}">
+                            ${b.xmp ? '[ Enabled - 6000 MT/s ]' : '[ Disabled - 4800 MT/s ]'}
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">CPU Ratio / Multiplicador (BCLK: 100 MHz)</div>
+                            <div class="text-blue-300 text-xs">Frecuencia resultante: ${(b.multiplier / 10).toFixed(1)} GHz</div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="app.toggleUefiSetting('multiplier', Math.max(35, ${b.multiplier} - 1))" class="px-3 py-1 bg-blue-800 hover:bg-blue-700 text-white rounded font-bold">-</button>
+                            <span class="px-3 py-1 bg-slate-950 border border-amber-400/50 text-amber-300 rounded font-bold">x${b.multiplier}</span>
+                            <button onclick="app.toggleUefiSetting('multiplier', Math.min(58, ${b.multiplier} + 1))" class="px-3 py-1 bg-blue-800 hover:bg-blue-700 text-white rounded font-bold">+</button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Resizable BAR Support</div>
+                            <div class="text-blue-300 text-xs">Acceso directo completo de la CPU a la VRAM de la GPU</div>
+                        </div>
+                        <button onclick="app.toggleUefiSetting('rebar')" class="px-4 py-1.5 rounded-lg font-bold ${b.rebar ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-blue-400/30'}">
+                            ${b.rebar ? '[ Enabled ]' : '[ Disabled ]'}
+                        </button>
+                    </div>
+                </div>
+            `;
+        } else if (s.activeTab === 'Advanced & Security') {
+            tabContent = `
+                <div class="space-y-3 font-mono-tech text-xs sm:text-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Security Device Support (TPM 2.0 / fTPM)</div>
+                            <div class="text-blue-300 text-xs">Módulo criptográfico requerido por Windows 11</div>
+                        </div>
+                        <button onclick="app.toggleUefiSetting('tpm')" class="px-4 py-1.5 rounded-lg font-bold ${b.tpm ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-blue-400/30'}">
+                            ${b.tpm ? '[ Enabled ]' : '[ Disabled ]'}
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Secure Boot (Arranque Seguro UEFI)</div>
+                            <div class="text-blue-300 text-xs">Verifica firmas digitales del gestor de arranque</div>
+                        </div>
+                        <button onclick="app.toggleUefiSetting('secureBoot')" class="px-4 py-1.5 rounded-lg font-bold ${b.secureBoot ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-blue-400/30'}">
+                            ${b.secureBoot ? '[ Enabled ]' : '[ Disabled ]'}
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">CPU Virtualization (Intel VT-x / AMD SVM)</div>
+                            <div class="text-blue-300 text-xs">Aceleración por hardware para hipervisores y VMs</div>
+                        </div>
+                        <button onclick="app.toggleUefiSetting('virtualization')" class="px-4 py-1.5 rounded-lg font-bold ${b.virtualization ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300 border border-blue-400/30'}">
+                            ${b.virtualization ? '[ Enabled ]' : '[ Disabled ]'}
+                        </button>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Restore on AC / Power Loss</div>
+                            <div class="text-blue-300 text-xs">Comportamiento tras recuperar suministro eléctrico</div>
+                        </div>
+                        <select onchange="app.toggleUefiSetting('acLoss', this.value)" class="bg-slate-950 text-cyan-300 border border-blue-400/40 rounded-lg px-3 py-1.5 font-bold">
+                            <option value="Power Off" ${b.acLoss === 'Power Off' ? 'selected' : ''}>Power Off</option>
+                            <option value="Power On" ${b.acLoss === 'Power On' ? 'selected' : ''}>Power On</option>
+                            <option value="Last State" ${b.acLoss === 'Last State' ? 'selected' : ''}>Last State</option>
+                        </select>
+                    </div>
+                </div>
+            `;
+        } else if (s.activeTab === 'Boot') {
+            tabContent = `
+                <div class="space-y-3 font-mono-tech text-xs sm:text-sm">
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Boot Mode / CSM (Compatibility Support Module)</div>
+                            <div class="text-blue-300 text-xs">UEFI puro (GPT) vs Legacy CSM (MBR)</div>
+                        </div>
+                        <div class="flex gap-2">
+                            <button onclick="app.toggleUefiSetting('bootMode', 'UEFI')" class="px-3 py-1.5 rounded-lg font-bold ${b.bootMode === 'UEFI' ? 'bg-cyan-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-blue-500/30'}">
+                                UEFI Native
+                            </button>
+                            <button onclick="app.toggleUefiSetting('bootMode', 'Legacy/CSM')" class="px-3 py-1.5 rounded-lg font-bold ${b.bootMode === 'Legacy/CSM' ? 'bg-amber-400 text-slate-950' : 'bg-slate-900 text-slate-300 border border-blue-500/30'}">
+                                Legacy / CSM
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2 bg-blue-950/60 border border-blue-500/30 p-3.5 rounded-xl">
+                        <div>
+                            <div class="text-white font-bold">Boot Option #1 (Prioridad de Arranque)</div>
+                            <div class="text-blue-300 text-xs">Primer dispositivo consultado tras finalizar el POST</div>
+                        </div>
+                        <select onchange="app.toggleUefiSetting('bootFirst', this.value)" class="bg-slate-950 text-cyan-300 border border-blue-400/40 rounded-lg px-3 py-1.5 font-bold">
+                            <option value="NVMe" ${b.bootFirst === 'NVMe' ? 'selected' : ''}>1. SSD NVMe M.2 (Windows Boot Manager)</option>
+                            <option value="USB" ${b.bootFirst === 'USB' ? 'selected' : ''}>1. USB Flash Drive (Instalador ISO)</option>
+                            <option value="SATA" ${b.bootFirst === 'SATA' ? 'selected' : ''}>1. Disco Duro SATA (HDD/SSD)</option>
+                            <option value="PXE" ${b.bootFirst === 'PXE' ? 'selected' : ''}>1. Network PXE IPv4</option>
+                        </select>
+                    </div>
+                </div>
+            `;
+        }
+
+        root.innerHTML = `
+            <div class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <button onclick="app.navigate('hub')" class="text-xs text-cyan-400 hover:underline mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-left"></i> Volver al Taller
+                        </button>
+                        <h2 class="text-2xl font-extrabold text-white">Simulador UEFI BIOS Interactivo</h2>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        ${UEFI_TICKETS.map((t, idx) => `
+                            <button onclick="app.startUefiSimulator(document.getElementById('app-root'), ${idx})" class="px-3 py-1.5 rounded-xl text-xs font-mono-tech font-bold border transition ${s.ticketIndex === idx ? 'bg-purple-600 border-purple-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-400 hover:text-white'}">
+                                Ticket #${idx + 1} ${this.state.uefiTicketsSolved.includes(t.id) ? '✓' : ''}
+                            </button>
+                        `).join('')}
+                    </div>
+                </div>
+
+                <!-- Orden de Trabajo del Cliente -->
+                <div class="glass-panel rounded-2xl p-5 border-l-4 border-l-purple-500">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-mono-tech uppercase text-purple-300 font-bold">
+                            <i class="fa-solid fa-clipboard-list mr-1"></i> Orden de Trabajo &bull; ${s.ticket.client}
+                        </span>
+                        <span class="text-xs font-mono-tech text-emerald-400">+80 XP al completar</span>
+                    </div>
+                    <h3 class="text-lg font-bold text-white mb-1">${s.ticket.title}</h3>
+                    <p class="text-sm text-slate-300 mb-3">${s.ticket.description}</p>
+                    <div class="flex flex-wrap gap-2">
+                        ${s.ticket.goals.map(g => {
+                            const done = b[g.key] === g.target;
+                            return `<span class="text-xs px-2.5 py-1 rounded-lg border font-mono-tech ${done ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-300' : 'bg-slate-900/90 border-slate-700 text-slate-400'}">
+                                ${done ? '✓' : '○'} ${g.label}
+                            </span>`;
+                        }).join('')}
+                    </div>
+                </div>
+
+                <!-- Pantalla UEFI Virtual -->
+                <div class="uefi-screen rounded-2xl overflow-hidden">
+                    <!-- Top UEFI Bar -->
+                    <div class="bg-blue-950 border-b border-blue-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-2 font-mono-tech">
+                        <div class="text-cyan-300 font-bold text-sm">SILICON-AMI UEFI BIOS UTILITY - EZ/ADVANCED MODE</div>
+                        <div class="text-xs text-blue-200">Modo: <span class="text-amber-300 font-bold">${b.bootMode}</span></div>
+                    </div>
+
+                    <!-- UEFI Tabs -->
+                    <div class="flex flex-wrap bg-blue-950/70 border-b border-blue-500/40 px-2 pt-2 gap-1 font-mono-tech text-xs sm:text-sm">
+                        ${tabs.map(tab => `
+                            <button onclick="app.setUefiTab('${tab}')" class="px-4 py-2 rounded-t-lg font-bold transition ${s.activeTab === tab ? 'uefi-tab-active' : 'text-blue-300 hover:bg-blue-900/50'}">
+                                ${tab}
+                            </button>
+                        `).join('')}
+                    </div>
+
+                    <!-- UEFI Body -->
+                    <div class="p-5 sm:p-6 min-h-[290px]">
+                        ${tabContent}
+                    </div>
+
+                    <!-- Bottom UEFI Shortcuts -->
+                    <div class="bg-blue-950 border-t border-blue-500/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3 font-mono-tech text-xs">
+                        <div class="text-blue-300 hidden sm:block">
+                            [←/→] Cambiar Pestaña &bull; [Click] Modificar Valor &bull; [F10] Guardar y Salir
+                        </div>
+                        <button onclick="app.saveAndExitUefi()" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold transition shadow-lg">
+                            F10: Save Changes & Exit (Verificar)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * ========================================================================
+     * VISTA 4: MINIJUEGO INTERACTIVO 2 - CONSTRUCTOR DE ARQUITECTURA CPU
+     * ========================================================================
+     */
+    startCpuBuilder(root) {
+        this.cpuBuilderSession = {
+            pool: this.shuffleArray(CPU_BLOCKS),
+            selectedBlockId: null,
+            placed: {}, // zoneId -> blockId
+            mistakes: 0
+        };
+        this.renderCpuBuilder(root);
+    },
+
+    selectCpuBlock(blockId) {
+        audio.playClick();
+        this.cpuBuilderSession.selectedBlockId = blockId;
+        this.renderCpuBuilder(document.getElementById('app-root'));
+    },
+
+    placeCpuBlockInZone(zoneId) {
+        const s = this.cpuBuilderSession;
+        if (!s.selectedBlockId) {
+            this.showToast('Selecciona primero un bloque funcional de la izquierda (o arrástralo).', 'amber');
+            return;
+        }
+        const block = CPU_BLOCKS.find(b => b.id === s.selectedBlockId);
+        if (!block) return;
+
+        if (block.id === zoneId) {
+            audio.playSuccess();
+            s.placed[zoneId] = block.id;
+            s.selectedBlockId = null;
+
+            if (Object.keys(s.placed).length === CPU_BLOCKS.length) {
+                this.addXP(100);
+                if (s.mistakes === 0) this.unlockAchievement('cpu_architect');
+                this.showToast('¡Arquitectura del Microprocesador ensamblada al 100%! (+100 XP)', 'emerald');
+            }
+        } else {
+            audio.playError();
+            s.mistakes++;
+            this.showToast(`Ubicación incorrecta para "${block.name}". Revisa su función en el silicio.`, 'rose');
+        }
+        this.renderCpuBuilder(document.getElementById('app-root'));
+    },
+
+    handleDragStart(ev, blockId) {
+        ev.dataTransfer.setData('text/plain', blockId);
+        this.cpuBuilderSession.selectedBlockId = blockId;
+    },
+
+    handleDropZone(ev, zoneId) {
+        ev.preventDefault();
+        const blockId = ev.dataTransfer.getData('text/plain');
+        if (blockId) this.cpuBuilderSession.selectedBlockId = blockId;
+        this.placeCpuBlockInZone(zoneId);
+    },
+
+    renderCpuBuilder(root) {
+        const s = this.cpuBuilderSession;
+        const remaining = s.pool.filter(b => !s.placed[b.id]);
+        const completed = Object.keys(s.placed).length === CPU_BLOCKS.length;
+
+        root.innerHTML = `
+            <div class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <button onclick="app.navigate('hub')" class="text-xs text-cyan-400 hover:underline mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-left"></i> Volver al Taller
+                        </button>
+                        <h2 class="text-2xl font-extrabold text-white">Constructor de Arquitectura Interna CPU</h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Arrastra o toca cada bloque funcional y colócalo en su lugar correspondiente dentro del dado (Die) de silicio.</p>
+                    </div>
+                    <button onclick="app.startCpuBuilder(document.getElementById('app-root'))" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700">
+                        <i class="fa-solid fa-rotate-right mr-1"></i> Reiniciar Esquema
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- Pool de Bloques -->
+                    <div class="lg:col-span-5 space-y-3">
+                        <div class="text-xs font-mono-tech uppercase text-cyan-400 font-bold mb-2">
+                            Bloques Disponibles (${remaining.length} restantes)
+                        </div>
+                        ${completed ? `
+                            <div class="glass-panel rounded-2xl p-6 text-center border border-emerald-500/40">
+                                <i class="fa-solid fa-microchip text-4xl text-emerald-400 mb-3"></i>
+                                <h3 class="text-lg font-bold text-white mb-1">¡Silicio Completado!</h3>
+                                <p class="text-xs text-slate-300 mb-4">Errores cometidos: ${s.mistakes}</p>
+                                <button onclick="app.startCpuBuilder(document.getElementById('app-root'))" class="px-4 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold text-xs">
+                                    Practicar de nuevo
+                                </button>
+                            </div>
+                        ` : remaining.map(b => {
+                            const selected = s.selectedBlockId === b.id;
+                            return `
+                                <div draggable="true" ondragstart="app.handleDragStart(event, '${b.id}')" onclick="app.selectCpuBlock('${b.id}')" class="glass-panel rounded-2xl p-4 cursor-pointer transition border ${selected ? 'border-cyan-400 bg-cyan-500/15 glow-cyan' : 'border-slate-700/80 hover:border-cyan-400/50'}">
+                                    <div class="flex items-center justify-between mb-1">
+                                        <span class="font-bold text-white text-sm">${b.name}</span>
+                                        <span class="text-[10px] font-mono-tech px-2 py-0.5 rounded bg-slate-800 text-cyan-300">${b.badge}</span>
+                                    </div>
+                                    <p class="text-xs text-slate-400 leading-relaxed">${b.description}</p>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+
+                    <!-- Esquema Visual del Die de la CPU -->
+                    <div class="lg:col-span-7">
+                        <div class="glass-panel cpu-die-grid rounded-3xl p-5 sm:p-6 border-2 border-cyan-500/30 relative">
+                            <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-2">
+                                <span class="text-xs font-mono-tech text-cyan-300 font-bold">
+                                    <i class="fa-solid fa-border-all mr-1"></i> DIE DEL MICROPROCESADOR (ESQUEMA LÓGICO)
+                                </span>
+                                <span class="text-[11px] font-mono-tech text-slate-400">Buses Internos Activos</span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                ${CPU_BLOCKS.map(zone => {
+                                    const placedId = s.placed[zone.id];
+                                    const placedBlock = placedId ? CPU_BLOCKS.find(b => b.id === placedId) : null;
+                                    return `
+                                        <div ondragover="event.preventDefault()" ondrop="app.handleDropZone(event, '${zone.id}')" onclick="app.placeCpuBlockInZone('${zone.id}')" class="rounded-2xl p-4 min-h-[115px] border-2 border-dashed transition flex flex-col justify-between cursor-pointer ${placedBlock ? 'border-emerald-400 bg-emerald-500/15' : (s.selectedBlockId ? 'border-cyan-400/60 bg-slate-900/80 hover:bg-cyan-500/10' : 'border-slate-700 bg-slate-900/60')}">
+                                            <div class="flex items-center justify-between">
+                                                <span class="text-[11px] font-mono-tech uppercase text-slate-400 font-bold">${zone.zoneLabel}</span>
+                                                ${placedBlock ? '<i class="fa-solid fa-circle-check text-emerald-400"></i>' : '<i class="fa-solid fa-plus text-slate-600"></i>'}
+                                            </div>
+                                            ${placedBlock ? `
+                                                <div class="mt-2">
+                                                    <div class="font-bold text-emerald-300 text-sm">${placedBlock.name}</div>
+                                                    <div class="text-[11px] text-slate-300 mt-0.5">${placedBlock.badge}</div>
+                                                </div>
+                                            ` : `
+                                                <div class="text-xs text-slate-500 italic mt-3">
+                                                    Haz clic o suelta aquí el componente correspondiente
+                                                </div>
+                                            `}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    },
+
+    /**
+     * ========================================================================
+     * VISTA 5: MANUAL TÉCNICO Y LOGROS
+     * ========================================================================
+     */
+    renderManual(root) {
+        root.innerHTML = `
+            <div class="space-y-6">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <button onclick="app.navigate('hub')" class="text-xs text-cyan-400 hover:underline mb-1 flex items-center gap-1">
+                            <i class="fa-solid fa-arrow-left"></i> Volver al Taller
+                        </button>
+                        <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Manual Técnico de Referencia Rápida</h2>
+                    </div>
+                    <div class="w-full sm:w-72 relative">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-xs"></i>
+                        <input type="text" id="manual-search" oninput="app.filterManual(this.value)" placeholder="Buscar término (ej. GPT, ALU, TDP)..." class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-900 border border-slate-700 focus:border-cyan-400 focus:outline-none text-sm text-white">
+                    </div>
+                </div>
+
+                <div id="manual-grid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    ${this.buildManualCards('')}
+                </div>
+            </div>
+        `;
+    },
+
+    buildManualCards(query) {
+        const q = query.trim().toLowerCase();
+        return MANUAL_SECTIONS.map(sec => {
+            const filteredItems = sec.items.filter(it =>
+                !q || it.term.toLowerCase().includes(q) || it.def.toLowerCase().includes(q)
+            );
+            if (filteredItems.length === 0) return '';
+
+            return `
+                <div class="glass-panel rounded-2xl p-6 border border-slate-700/80">
+                    <div class="flex items-center justify-between mb-4 border-b border-slate-800 pb-3">
+                        <h3 class="text-lg font-bold text-white">${sec.title}</h3>
+                        <span class="text-xs font-mono-tech px-2.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">${sec.tag}</span>
+                    </div>
+                    <div class="space-y-3.5">
+                        ${filteredItems.map(it => `
+                            <div class="bg-slate-900/75 border border-slate-800 rounded-xl p-3.5">
+                                <div class="font-bold text-cyan-300 text-sm mb-1">${it.term}</div>
+                                <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">${it.def}</p>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    },
+
+    filterManual(val) {
+        const grid = document.getElementById('manual-grid');
+        if (grid) grid.innerHTML = this.buildManualCards(val) || '<p class="text-slate-400 text-sm">No se encontraron conceptos con ese filtro.</p>';
+    },
+
+    renderAchievements(root) {
+        root.innerHTML = `
+            <div class="space-y-6">
+                <div>
+                    <button onclick="app.navigate('hub')" class="text-xs text-cyan-400 hover:underline mb-1 flex items-center gap-1">
+                        <i class="fa-solid fa-arrow-left"></i> Volver al Taller
+                    </button>
+                    <h2 class="text-2xl sm:text-3xl font-extrabold text-white">Medallas y Logros del Taller</h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                    ${ACHIEVEMENTS.map(a => {
+                        const unlocked = this.state.achievements.includes(a.id);
+                        return `
+                            <div class="glass-panel rounded-2xl p-6 border ${unlocked ? 'border-amber-400/50 bg-amber-500/5' : 'border-slate-800 opacity-60'} flex items-center gap-4">
+                                <div class="w-14 h-14 shrink-0 rounded-2xl ${unlocked ? 'bg-amber-500/20 text-amber-400 border border-amber-400/40' : 'bg-slate-900 text-slate-600 border border-slate-800'} flex items-center justify-center text-2xl">
+                                    <i class="fa-solid ${a.icon}"></i>
+                                </div>
+                                <div>
+                                    <div class="text-xs font-mono-tech uppercase ${unlocked ? 'text-amber-300' : 'text-slate-500'}">
+                                        ${unlocked ? 'Desbloqueado' : 'Bloqueado'}
+                                    </div>
+                                    <h3 class="font-bold text-white text-base">${a.title}</h3>
+                                    <p class="text-xs text-slate-400 mt-0.5">${a.desc}</p>
+                                </div>
+                            </div>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+};
+
+// Inicializar la aplicación al cargar el DOM
+window.addEventListener('DOMContentLoaded', () => app.init());
+</script>
+</body>
+</html>
